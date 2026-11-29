@@ -27,7 +27,7 @@ uint16_t temperature=INVALID_TEMP;
 #define WQ_PT100_RREF 430.0f
 #endif
 void tickLoads(uint32_t now){
-    if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();return;}
+    if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();return;}
     const bool was=outputs.gate.channel!=0;
     const bool due=was&&elapsed(now,outputs.gate.started,outputs.gate.duration);
     outputs.tick(now);
@@ -97,7 +97,7 @@ void loop(){
     if(elapsed(now,lastSample,3000))temperature=INVALID_TEMP;
     const char* s=cli.read();
     if(s){
-        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();Serial.println("STOP");}
+        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();Serial.println("STOP");}
         else if(!strcmp(s,"status"))Serial.printf("armed=%d ch=%u temp_raw=%u camera_state=%u\n",outputs.gate.armed,outputs.gate.channel,temperature,camera.gate.state(outputs.gate));
         else if(!strcmp(s,"inventory")){
             if(!outputs.gate.armed&&!camera.gate.busy())inventory(false,true);else Serial.println("REJECT busy");
