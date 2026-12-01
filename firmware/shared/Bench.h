@@ -40,6 +40,7 @@ struct Replay {
     bool seen=false; uint16_t seq=0,ch=0,ms=0;
     bool identical(uint16_t s,uint16_t c,uint16_t d)const{return seen&&seq==s&&ch==c&&ms==d;}
     bool conflict(uint16_t s)const{return seen&&seq==s;}
+    void invalidateMotionReplay(){if(seen&&ch!=0){ch=0xffff;ms=0xffff;}}
     void save(uint16_t s,uint16_t c,uint16_t d){seen=true;seq=s;ch=c;ms=d;}
 };
 inline bool parsePulse(const char* line,const char* prefix,unsigned& ch,unsigned& ms){
