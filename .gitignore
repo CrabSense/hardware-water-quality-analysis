@@ -1,5 +1,9 @@
+# PlatformIO: local build and downloaded libraries
 .pio/
+.pioenvs/
+.piolibdeps/
 .vscode/
 *.bin
 *.elf
+*.o
 __pycache__/
