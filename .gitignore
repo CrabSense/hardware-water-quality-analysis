@@ -7,3 +7,6 @@
 *.elf
 *.o
 __pycache__/
+
+# Pair-specific secrets (never commit, even for bench tests)
+firmware/shared/EspNowKeys.local.h
