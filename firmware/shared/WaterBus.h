@@ -6,6 +6,10 @@
 #ifndef WQ_ESPNOW_MASTER
 #define WQ_ESPNOW_MASTER 0
 #endif
+#ifndef WQ_ESPNOW_DRYRUN
+#define WQ_ESPNOW_DRYRUN 0
+#endif
+static_assert(!WQ_ESPNOW_DRYRUN||WQ_ESPNOW_READONLY,"Dry run requires secure read-only radio base");
 #define WQ_LINK_ENABLED (WQ_ENABLE_RS485 || WQ_ESPNOW_READONLY)
 
 #if WQ_ESPNOW_READONLY
@@ -31,7 +35,8 @@ constexpr uint8_t PMK[16]={}, LMK[16]={}, AUTH[32]={};
 namespace wq {
 class WaterBus {
     static constexpr uint8_t channel=6;
-    uint8_t peer[6]{}, masterSession[16]{}, pollData[8]{};
+    uint8_t peer[6]{}, masterSession[16]{}, pollData[15]{};
+    uint8_t pollLength=0;
     QueueHandle_t inbox=nullptr;
     bool ready=false;
     enum Phase { Idle, AwaitChallenge, AwaitReply, ReplyDue };
@@ -45,7 +50,7 @@ class WaterBus {
         if(!self||!self->inbox||!mac||!bytes||n!=int(sizeof(SecureFrame))||memcmp(mac,self->peer,6))return;
         SecureFrame f{};memcpy(&f,bytes,sizeof(f));
         // No HMAC, logging or blocking in the Wi-Fi callback.
-        if(secureShape(f))xQueueSend(self->inbox,&f,0);
+        if(secureShape(f,WQ_ESPNOW_DRYRUN))xQueueSend(self->inbox,&f,0);
     }
     bool check(const char* label,esp_err_t rc){
         if(rc==ESP_OK)return true;
@@ -63,7 +68,7 @@ class WaterBus {
         return auth(f,tag)&&constantEqual(tag,f.tag,32);
     }
     bool transmit(SecureFrame& f){
-        if(!secureShape(f)||!auth(f,f.tag))return false;
+        if(!secureShape(f,WQ_ESPNOW_DRYRUN)||!auth(f,f.tag))return false;
         return check("send",esp_now_send(peer,reinterpret_cast<const uint8_t*>(&f),sizeof(f)));
     }
     void stats(){
@@ -99,8 +104,10 @@ public:
         if(!check("callback",esp_now_register_recv_cb(onRx))){instance()=nullptr;return;}
         randomNonce(masterSession);
         ready=true;
+        if(WQ_ESPNOW_DRYRUN)Serial.println("ESPNOW DRY_RUN: simulated commands only; outputs disabled");
         Serial.printf("ESPNOW READY SECURE READ_ONLY role=%s channel=%u peer=%012llX\n",WQ_ESPNOW_MASTER?"MASTER":"SLAVE",unsigned(channel),(unsigned long long)remote);
     }
+    const uint8_t* peerSession()const{return current.session;}
     void discard(){
         if(WQ_ESPNOW_MASTER&&phase!=Idle)fail();
         phase=Idle;
@@ -109,17 +116,18 @@ public:
     void send(const uint8_t* data,size_t n){
         if(!ready)return;
         if(WQ_ESPNOW_MASTER){
-            if(!radioRequest(data,n)){Serial.println("ESPNOW REJECT write");return;}
+            if(!radioRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))){Serial.println("ESPNOW REJECT write");return;}
             if(phase!=Idle)fail();
             if(++sequence==0){randomNonce(masterSession);++sequence;}
-            ++sent;started=millis();memcpy(pollData,data,8);
+            ++sent;started=millis();pollLength=uint8_t(n);memcpy(pollData,data,n);
             current=SecureFrame{};current.magic=SECURE_MAGIC;current.sequence=sequence;
             memcpy(current.session,masterSession,16);current.kind=HELLO;
             phase=AwaitChallenge;
             if(!transmit(current))fail();
-        }else if(phase==ReplyDue&&radioResponse(data,n)){
+        }else if(phase==ReplyDue&&((current.kind==READ_REQUEST&&radioResponse(data,n))||
+                   (WQ_ESPNOW_DRYRUN&&current.kind==DRY_REQUEST&&dryResponse(data,n)))){
             phase=Idle;
-            current.kind=READ_RESPONSE;current.length=uint8_t(n);
+            current.kind=current.kind==DRY_REQUEST?DRY_RESPONSE:READ_RESPONSE;current.length=uint8_t(n);
             memset(current.data,0,64);memcpy(current.data,data,n);
             transmit(current);
         }
@@ -132,17 +140,17 @@ public:
             if(WQ_ESPNOW_MASTER){
                 if(phase==Idle||elapsed(millis(),started,CHALLENGE_MS)||!sameTransaction(current,f)){++rejected;continue;}
                 if(phase==AwaitChallenge&&f.kind==CHALLENGE){
-                    current=f;current.kind=READ_REQUEST;current.length=8;
-                    memcpy(current.data,pollData,8);phase=AwaitReply;
+                    current=f;current.kind=pollLength==15?DRY_REQUEST:READ_REQUEST;current.length=pollLength;
+                    memcpy(current.data,pollData,pollLength);phase=AwaitReply;
                     if(!transmit(current))fail();
-                }else if(phase==AwaitReply&&f.kind==READ_RESPONSE&&sameChallenge(current,f)){
+                }else if(phase==AwaitReply&&f.kind==(current.kind==DRY_REQUEST?DRY_RESPONSE:READ_RESPONSE)&&sameChallenge(current,f)){
                     phase=Idle;++passed;stats();memcpy(out,f.data,f.length);return f.length;
                 }else ++rejected;
             }else{
                 if(f.kind==HELLO){
                     uint8_t nonce[16];randomNonce(nonce);
                     if(gate.issue(f,nonce,millis()))transmit(gate.challenge);
-                }else if(f.kind==READ_REQUEST&&gate.consume(f,millis())){
+                }else if((f.kind==READ_REQUEST||(WQ_ESPNOW_DRYRUN&&f.kind==DRY_REQUEST))&&gate.consume(f,millis(),WQ_ESPNOW_DRYRUN)){
                     current=f;phase=ReplyDue;memcpy(out,f.data,f.length);return f.length;
                 }else ++rejected;
             }
