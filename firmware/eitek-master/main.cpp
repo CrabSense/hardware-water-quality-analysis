@@ -37,7 +37,11 @@ using namespace wq;
 Outputs outputs(EITEK_RELAYS,8); WaterBus bus(Serial1); Line cli;
 Adafruit_ADS1115 ads; bool adcReady=false;
 uint32_t lastPoll=0,lastSample=0,lastGood=0;
-bool linked=false; uint16_t seq=0,remoteState=0,remoteChannel=0,calMask=0,receiptSeq=0,receiptResult=0;
+bool linked=false;
+#if WQ_ESPNOW_FLOW
+bool flowSynced=false;
+#endif
+ uint16_t seq=0,remoteState=0,remoteChannel=0,calMask=0,receiptSeq=0,receiptResult=0;
 No2Recipe no2;No2Profile no2Profile;
 bool no2Issued=false;uint16_t no2Seq=0;uint32_t imageId=0,issuedAt=0;
 No3Recipe no3;No3Profile no3Profile;
@@ -74,31 +78,51 @@ float adc1=NAN,adc2=NAN;
 #endif
 bool transact(uint8_t* req,size_t n,uint8_t* res,size_t& rn,bool dry=false){
     if(!WQ_LINK_ENABLED)return false;
-    if(WQ_ESPNOW_READONLY&&req[1]!=3&&!(WQ_ESPNOW_DRYRUN&&dry&&req[1]==16))return false;
+    if(WQ_ESPNOW_READONLY&&req[1]!=3&&!(WQ_ESPNOW_DRYRUN&&dry&&req[1]==16)&&!(WQ_ESPNOW_FLOW&&flowRequest(req,n)))return false;
     bus.discard();bus.send(req,n);
     uint32_t start=millis();
     while(!elapsed(millis(),start,180)){
         outputs.tick(millis());
         rn=bus.receive(res);
-        if(rn&&valid(res,rn)&&res[0]==UNIT&&(res[1]==req[1]||(dry&&res[1]==uint8_t(req[1]|0x80))))return true;
+        if(rn&&valid(res,rn)&&res[0]==UNIT&&(res[1]==req[1]||((dry||WQ_ESPNOW_FLOW)&&res[1]==uint8_t(req[1]|0x80))))return true;
         delay(1);
     }
     return false;
 }
 bool poll(){
     uint8_t req[8]={UNIT,3,0,0,0,8};uint8_t res[64];size_t n=0;
-    if(!transact(req,seal(req,6),res,n)||n!=21||res[2]!=16||word(res+13)!=DOSING_PROTOCOL){linked=false;calMask=0;return false;}
+    if(!transact(req,seal(req,6),res,n)||n!=21||res[2]!=16||word(res+13)!=DOSING_PROTOCOL){
+#if WQ_ESPNOW_FLOW
+        if(linked&&flowSynced&&(outputs.gate.armed||remoteState==1||remoteState==2)){bus.invalidateSession();flowSynced=false;}
+#endif
+        linked=false;calMask=0;return false;}
     receiptSeq=word(res+15);receiptResult=word(res+17);calMask=word(res+11)&0x7f;remoteState=word(res+3);remoteChannel=word(res+5);remoteTemp=static_cast<int16_t>(word(res+7));
+    #if WQ_ESPNOW_FLOW
+    const bool wasSynced=flowSynced;
+    flowSynced=(word(res+11)&0x8000)!=0;
+    if(wasSynced&&!flowSynced){outputs.stop();linked=false;seq=word(res+9);return false;}
+    #endif
     // Fourth register is last accepted sequence. Sync on first connection.
     if(!linked)seq=word(res+9);
     linked=true;lastGood=millis();return true;
 }
 bool command(uint16_t ch,uint16_t ms){
+#if WQ_ESPNOW_FLOW
+    if(ch&&(!linked||!flowSynced))return false;
+#endif
     uint8_t req[15]={UNIT,16,0,16,0,3,6};
     put(req+7,++seq);put(req+9,ch);put(req+11,ms);
     uint8_t res[64];size_t n=0;
     bool ok=transact(req,seal(req,13),res,n)&&n==8&&!memcmp(req,res,6);
-    if(!ok){linked=false;outputs.stop();}return ok;
+    if(!ok){linked=false;outputs.stop();
+#if WQ_ESPNOW_FLOW
+        flowSynced=false;bus.invalidateSession();
+#endif
+    }
+#if WQ_ESPNOW_FLOW
+    else if(ch==0)flowSynced=true;
+#endif
+    return ok;
 }
 #if WQ_ESPNOW_DRYRUN
 uint16_t drySeq=0,dryLastCh=0,dryLastMs=0;
@@ -147,7 +171,7 @@ bool dryCli(const char* s){
     return true;
 }
 #endif
-void stopAll(){outputs.stop();if(WQ_ENABLE_RS485)command(0,0);}
+void stopAll(){outputs.stop();if(WQ_COMMAND_LINK)command(0,0);}
 
 // Supervised NO2: one actuator at a time; no unverified hydraulic or optical assumptions.
 void no2Fault(const char* reason){
@@ -166,7 +190,7 @@ bool no2RemoteIdle(){
     return linked&&remoteChannel==0&&remoteState==0;
 }
 bool no2Preflight(){
-    if(!WQ_ENABLE_NO2_SUPERVISED||!WQ_ENABLE_OUTPUTS||!WQ_ENABLE_RS485||!no2Profile.valid()||outputs.gate.armed||!no2RemoteIdle()||(calMask&3)!=3)return false;
+    if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no2Profile.valid()||outputs.gate.armed||!no2RemoteIdle()||(calMask&3)!=3)return false;
     // Query exact requested volumes without energising any outputs, before filling.
     if(!command(CHECK_VOLUME_BASE+1,uint16_t(no2Profile.r1Ul)))return false;
     return command(CHECK_VOLUME_BASE+2,uint16_t(no2Profile.r2Ul));
@@ -274,7 +298,7 @@ bool no3RemoteIdle(){
     return linked&&remoteChannel==0&&remoteState==0;
 }
 bool no3Preflight(){
-    if(!WQ_ENABLE_NO3_SUPERVISED||!WQ_ENABLE_OUTPUTS||!WQ_ENABLE_RS485||!no3Profile.valid()||outputs.gate.armed||!no3RemoteIdle()||(calMask&NO3_CAL_MASK)!=NO3_CAL_MASK)return false;
+    if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no3Profile.valid()||outputs.gate.armed||!no3RemoteIdle()||(calMask&NO3_CAL_MASK)!=NO3_CAL_MASK)return false;
     // Query exact requested volumes without energising any outputs, before filling.
     if(!command(CHECK_VOLUME_BASE+3,uint16_t(no3Profile.r1Ul)))return false;
     if(!command(CHECK_VOLUME_BASE+4,uint16_t(no3Profile.r2Ul)))return false;
@@ -417,7 +441,7 @@ bool nh3RemoteIdle(){
     return linked&&remoteChannel==0&&remoteState==0;
 }
 bool nh3Preflight(){
-    if(!WQ_ENABLE_NH3_SUPERVISED||!WQ_ENABLE_OUTPUTS||!WQ_ENABLE_RS485||!nh3Profile.valid()||outputs.gate.armed||!nh3RemoteIdle()||(calMask&NH3_CAL_MASK)!=NH3_CAL_MASK)return false;
+    if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!nh3Profile.valid()||outputs.gate.armed||!nh3RemoteIdle()||(calMask&NH3_CAL_MASK)!=NH3_CAL_MASK)return false;
     // Query exact requested volumes without energising any outputs, before filling.
     if(!command(CHECK_VOLUME_BASE+6,uint16_t(nh3Profile.r1Ul)))return false;
     return command(CHECK_VOLUME_BASE+7,uint16_t(nh3Profile.r2Ul));
@@ -538,15 +562,15 @@ void batchFault(const char* why){
     stopAll();Serial.printf("BATCH FAULT %s %s; no automatic retry or drain\n",batchId,why);batchStatus();
 }
 bool batchStart(uint32_t mask,bool scheduled){
-    if(!WQ_ENABLE_BATCH_SUPERVISED||mask<1||mask>7||(scheduled&&mask!=7)||batch.held()
+    if(!(WQ_ENABLE_BATCH_SUPERVISED||WQ_FLOW_SIMULATED)||mask<1||mask>7||(scheduled&&mask!=7)||batch.held()
         ||assayBlocked(AssayId::None,no2,no3,nh3)||!batchIdleRemote()
-        ||!WQ_ENABLE_OUTPUTS||!WQ_ENABLE_RS485||!dirtyStore.clean())return false;
+        ||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!dirtyStore.clean())return false;
     const uint8_t need=batchRequiredCal(uint8_t(mask));
     if((calMask&need)!=need)return false;
     uint32_t total=0;
-    if(mask&1){if(!WQ_ENABLE_NO2_SUPERVISED||!no2Profile.valid())return false;total=no2Profile.totalDrainMs;}
-    if(mask&2){if(!WQ_ENABLE_NO3_SUPERVISED||!no3Profile.valid()||(total&&total!=no3Profile.totalDrainMs))return false;total=no3Profile.totalDrainMs;}
-    if(mask&4){if(!WQ_ENABLE_NH3_SUPERVISED||!nh3Profile.valid()||(total&&total!=nh3Profile.totalDrainMs))return false;total=nh3Profile.totalDrainMs;}
+    if(mask&1){if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!no2Profile.valid())return false;total=no2Profile.totalDrainMs;}
+    if(mask&2){if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!no3Profile.valid()||(total&&total!=no3Profile.totalDrainMs))return false;total=no3Profile.totalDrainMs;}
+    if(mask&4){if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!nh3Profile.valid()||(total&&total!=nh3Profile.totalDrainMs))return false;total=nh3Profile.totalDrainMs;}
     if((mask&1)&&!no2Preflight())return false;
     if((mask&2)&&!no3Preflight())return false;
     if((mask&4)&&!nh3Preflight())return false;
@@ -750,7 +774,7 @@ bool cleanCli(const char* cmd){
         cleanProfiles[v[0]-1]=p.valid()?p:CleanProfile{};gwAccepted=p.valid();Serial.println(gwAccepted?"CLEAN PROFILE staged":"REJECT profile bounds");return true;
     }
     if(parseNumbers(cmd,"clean start",v,1)){
-        if(!WQ_ENABLE_CLEAN_SUPERVISED||!WQ_ENABLE_OUTPUTS||!WQ_ENABLE_RS485||assayRunning()
+        if(!(WQ_ENABLE_CLEAN_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||assayRunning()
             ||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||v[0]<1||v[0]>ALL_VIALS||!dirtyStore.healthy()){
             Serial.println("REJECT clean start");return true;
         }
@@ -779,6 +803,7 @@ bool cleanCli(const char* cmd){
 }
 
 bool gatewayCli(const char* line){
+    if(WQ_FLOW_SIMULATED&&!strncmp(line,"gw ",3)){Serial.println("FLOW SIM REJECT gateway; local console only");return true;}
     if(!strncmp(line,"gw hello ",9)){
         if(!gwHex(line+9,32))return true;
         Serial.printf("GW HELLO {\"version\":1,\"nonce\":\"%s\",\"boot_id\":\"%s\",\"last_seq\":%lu,\"uptime_ms\":%lu}\n",
@@ -823,7 +848,7 @@ void setup(){
     outputs.begin();Serial.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();Wire.begin(9,8);Wire.setTimeOut(25);
     adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);if(adcReady)ads.setGain(GAIN_TWOTHIRDS);
     bus.begin(18,17);
-#if WQ_ESPNOW_DRYRUN
+#if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogBegin();
 #endif
     Serial.println("EITEK bench V2: status | inventory | arm | pulse CH MS | calpulse CH MS | volume CH UL | capture | stop");
@@ -836,8 +861,8 @@ void setup(){
     Serial.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
 }
 void loop(){
-    #if WQ_ESPNOW_DRYRUN
-    benchWatchdogTick();
+    #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
+    benchWatchdogTick(&outputs);
     #endif
     uint32_t now=millis();outputs.tick(now);
 #if WQ_ESPNOW_DRYRUN
@@ -901,7 +926,7 @@ void loop(){
         if(!canMasterCapture(linked,outputs.gate.armed,remoteState,remoteChannel)){Serial.println("REJECT: disarm both controllers before capture");return;}
         if(command(CMD_CAPTURE,0)){remoteState=STATE_CAMERA_BUSY;Serial.printf("CAM REQUEST %u (JPEG on slave UART)\n",seq?unsigned(seq):65536u);}
         else Serial.println("REJECT: capture not acknowledged");
-    }else if(!strcmp(s,"arm")){if(!WQ_ENABLE_RS485||!canMasterArm(linked,outputs.gate.channel!=0,remoteState,remoteChannel)){Serial.println("REJECT: link or remote busy/fault");return;}
+    }else if(!strcmp(s,"arm")){if(!WQ_COMMAND_LINK||!canMasterArm(linked,outputs.gate.channel!=0,remoteState,remoteChannel)){Serial.println("REJECT: link or remote busy/fault");return;}
         if(!dirtyStore.mark(ALL_VIALS)){Serial.println("REJECT dirty journal");return;}
         if(!outputs.arm(millis())){Serial.println("REJECT: outputs disabled");return;}
         if(!command(CMD_ARM,0))outputs.stop();else remoteState=1;Serial.println(outputs.gate.armed?"ARM request accepted":"REJECT");}
@@ -914,7 +939,7 @@ void loop(){
         const uint32_t pump=args[0],amount=args[1];
         bool ok=pump>=1&&pump<=7&&amount>0&&linked&&outputs.gate.armed&&!outputs.gate.channel&&remoteState==1&&remoteChannel==0;
         if(ok){
-            if(raw)ok=WQ_ENABLE_CAL_PULSE&&amount>=CAL_MIN_MS&&amount<=MAX_PULSE_MS;
+            if(raw)ok=(WQ_ENABLE_CAL_PULSE||WQ_FLOW_SIMULATED)&&amount>=CAL_MIN_MS&&amount<=MAX_PULSE_MS;
             else ok=amount<=CAL_MAX_UL&&(calMask&(1u<<(pump-1)));
         }
         if(ok){ok=command(uint16_t(raw?pump:VOLUME_COMMAND_BASE+pump),uint16_t(amount));

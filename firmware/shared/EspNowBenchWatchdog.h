@@ -1,6 +1,6 @@
 #pragma once
 // Commissioning only. A CPU reset is not a hardware emergency stop.
-#if WQ_ESPNOW_DRYRUN
+#if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
 #include <esp_task_wdt.h>
 namespace wq {
 inline void benchWatchdogHalt(const char* stage,esp_err_t rc){
@@ -15,9 +15,9 @@ inline void benchWatchdogBegin(){
     if(rc!=ESP_OK)benchWatchdogHalt("subscribe",rc);
     Serial.println("DRY WATCHDOG READY timeout_s=3 panic=1");
 }
-inline void benchWatchdogTick(){
+inline void benchWatchdogTick(Outputs* outputs=nullptr){
     esp_err_t rc=esp_task_wdt_reset();
-    if(rc!=ESP_OK)benchWatchdogHalt("feed",rc);
+    if(rc!=ESP_OK){if(outputs)outputs->stop();benchWatchdogHalt("feed",rc);}
     delay(1);
 }
 }

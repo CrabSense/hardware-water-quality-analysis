@@ -18,13 +18,16 @@ class BuildIsolation(unittest.TestCase):
                          {"eitek-master", "esp32-slave"})
         targets = {"eitek-master", "esp32-slave", "esp32-camera-bench"}
         radio = {"eitek-espnow-readonly": "eitek-master", "slave-espnow-readonly": "esp32-slave",
-                 "eitek-espnow-dryrun": "eitek-master", "slave-espnow-dryrun": "esp32-slave"}
+                 "eitek-espnow-dryrun": "eitek-master", "slave-espnow-dryrun": "esp32-slave",
+                 "eitek-espnow-flow":"eitek-master","slave-espnow-flow":"esp32-slave"}
         self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")}, targets | set(radio) | {"eitek-gpio-bench","slave-gpio-bench"})
         for env, target in radio.items():
             self.assertEqual(cfg["env:" + env]["extends"], "env:" + target)
             self.assertEqual(cfg["env:" + env]["build_src_filter"].strip(), "-<*> +<" + target + "/>")
             self.assertIn("-DWQ_ESPNOW_READONLY=1", cfg["env:" + env]["build_flags"])
             self.assertEqual("-DWQ_ESPNOW_DRYRUN=1" in cfg["env:" + env]["build_flags"], env.endswith("-dryrun"))
+            self.assertEqual("-DWQ_ESPNOW_FLOW=1" in cfg["env:"+env]["build_flags"],env.endswith("-flow"))
+            self.assertNotIn("WQ_FLOW_PHYSICAL",cfg["env:"+env]["build_flags"])
         for env,target in {"eitek-gpio-bench":"eitek-master","slave-gpio-bench":"esp32-slave"}.items():
             self.assertEqual(cfg["env:"+env]["extends"],"env:"+target)
             self.assertEqual(cfg["env:"+env]["build_src_filter"].strip(),"-<*> +<gpio-bench/>")
@@ -36,7 +39,7 @@ class BuildIsolation(unittest.TestCase):
                              "-<*> +<" + target + "/>")
         self.assertEqual(cfg["env:esp32-camera-bench"]["extends"], "env:esp32-slave")
         workflow = (ROOT / ".github/workflows/firmware.yml").read_text()
-        self.assertIn("env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench]", workflow)
+        self.assertIn("env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow]", workflow)
         self.assertNotIn("pio run -t upload", workflow)
 
     def test_default_control_flags_are_off(self):

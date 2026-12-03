@@ -6,9 +6,27 @@
 #ifndef WQ_ENABLE_OUTPUTS
 #define WQ_ENABLE_OUTPUTS 0
 #endif
-#ifndef WQ_ACTIVE_LEVEL
+#ifndef WQ_ESPNOW_FLOW
+#define WQ_ESPNOW_FLOW 0
+#endif
+#ifndef WQ_FLOW_PHYSICAL
+#define WQ_FLOW_PHYSICAL 0
+#endif
+#ifndef WQ_FLOW_HARDWARE_CONFIRMED
+#define WQ_FLOW_HARDWARE_CONFIRMED 0
+#endif
+#ifdef WQ_ACTIVE_LEVEL
+#define WQ_EXPLICIT_POLARITY 1
+#else
+#define WQ_EXPLICIT_POLARITY 0
 #define WQ_ACTIVE_LEVEL HIGH
 #endif
+#define WQ_FLOW_SIMULATED (WQ_ESPNOW_FLOW && !WQ_FLOW_PHYSICAL)
+#define WQ_CONTROL_AVAILABLE (WQ_ENABLE_OUTPUTS || WQ_FLOW_SIMULATED)
+static_assert(!WQ_FLOW_PHYSICAL||(WQ_ESPNOW_FLOW&&WQ_ENABLE_OUTPUTS&&WQ_FLOW_HARDWARE_CONFIRMED&&WQ_EXPLICIT_POLARITY),
+    "Physical flow requires independently verified hardware, explicit polarity and local output opt-in");
+static_assert(!WQ_FLOW_SIMULATED||!WQ_ENABLE_OUTPUTS,"Simulation may never drive pins");
+static_assert(!WQ_FLOW_PHYSICAL||(WQ_ACTIVE_LEVEL==HIGH||WQ_ACTIVE_LEVEL==LOW),"Invalid active level");
 #ifndef WQ_ENABLE_RS485
 #define WQ_ENABLE_RS485 0
 #endif
@@ -26,14 +44,19 @@ public:
         for(uint8_t i=0;i<count;++i){digitalWrite(pins[i],!WQ_ACTIVE_LEVEL);pinMode(pins[i],OUTPUT);}
     }
     void apply(){
+        if(WQ_FLOW_SIMULATED){if(current!=gate.channel){current=gate.channel;Serial.printf("FLOW SIM OUTPUT ch=%u\n",unsigned(current));}return;}
         if(!WQ_ENABLE_OUTPUTS)return;
         if(current==gate.channel)return;
         for(uint8_t i=0;i<count;++i)digitalWrite(pins[i],!WQ_ACTIVE_LEVEL);
         current=gate.channel;
         if(current)digitalWrite(pins[current-1],WQ_ACTIVE_LEVEL);
     }
-    bool arm(uint32_t now){if(!WQ_ENABLE_OUTPUTS)return false;gate.arm(now);apply();return true;}
-    bool pulse(uint8_t ch,uint16_t ms,uint8_t limit,uint32_t now){if(!WQ_ENABLE_OUTPUTS)return false;bool ok=gate.pulse(ch,ms,limit,now);apply();return ok;}
+    bool arm(uint32_t now){if(!WQ_CONTROL_AVAILABLE)return false;gate.arm(now);apply();return true;}
+    bool pulse(uint8_t ch,uint16_t ms,uint8_t limit,uint32_t now){if(!WQ_CONTROL_AVAILABLE||ch>count)return false;
+#if WQ_ESPNOW_FLOW
+        if(ch==(WQ_ESPNOW_MASTER?6:8))return false;
+#endif
+        bool ok=gate.pulse(ch,ms,limit,now);apply();return ok;}
     void stop(){gate.disarm();apply();}
     void tick(uint32_t now){gate.tick(now);apply();}
 };
