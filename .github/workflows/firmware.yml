@@ -20,6 +20,7 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/batch_test.cpp -o /tmp/batch-test && /tmp/batch-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/clean_test.cpp -o /tmp/clean-test && /tmp/clean-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/gateway_test.cpp -o /tmp/gateway-test && /tmp/gateway-test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/espnow_frame_test.cpp -o /tmp/espnow-frame && /tmp/espnow-frame
       - run: python3 -m unittest discover -s tests -p 'test_camera*.py'
       - run: python3 -m unittest discover -s tests -p 'test_build_isolation.py'
   build:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [eitek-master, esp32-slave, esp32-camera-bench]
+        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

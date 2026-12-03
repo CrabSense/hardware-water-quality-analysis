@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_ADS1X15.h>
-#include "../shared/Hardware.h"
+#include "../shared/WaterBus.h"
 #include "../shared/Inventory.h"
 #include "../shared/Integration.h"
 #include "../shared/DosingCalibration.h"
@@ -33,7 +33,7 @@
 #define WQ_ENABLE_CAL_PULSE 0
 #endif
 using namespace wq;
-Outputs outputs(EITEK_RELAYS,8); Bus bus(Serial1); Line cli;
+Outputs outputs(EITEK_RELAYS,8); WaterBus bus(Serial1); Line cli;
 Adafruit_ADS1115 ads; bool adcReady=false;
 uint32_t lastPoll=0,lastSample=0,lastGood=0;
 bool linked=false; uint16_t seq=0,remoteState=0,remoteChannel=0,calMask=0,receiptSeq=0,receiptResult=0;
@@ -72,7 +72,8 @@ float adc1=NAN,adc2=NAN;
 #define WQ_TDS_FACTOR 0.0f
 #endif
 bool transact(uint8_t* req,size_t n,uint8_t* res,size_t& rn){
-    if(!WQ_ENABLE_RS485)return false;
+    if(!WQ_LINK_ENABLED)return false;
+    if(WQ_ESPNOW_READONLY&&req[1]!=3)return false;
     bus.discard();bus.send(req,n);
     uint32_t start=millis();
     while(!elapsed(millis(),start,180)){
@@ -785,7 +786,7 @@ void setup(){
 }
 void loop(){
     uint32_t now=millis();outputs.tick(now);
-    if(elapsed(now,lastPoll,250)){lastPoll=now;bool ok=poll();if(!ok&&WQ_ENABLE_RS485)outputs.stop();}
+    if(elapsed(now,lastPoll,250)){lastPoll=now;bool ok=poll();if(!ok&&WQ_LINK_ENABLED)outputs.stop();}
     if(!cleaning.active()&&!batch.running()&&!no2.active()&&!no3.active()&&!nh3.active()&&!outputs.gate.channel&&remoteChannel==0&&elapsed(now,lastSample,1000)){lastSample=now;
         // Check bus presence before library conversion to avoid missing-device busy wait.
         if(adcReady){Wire.beginTransmission(WQ_ADS_ADDRESS);if(Wire.endTransmission()==0){
