@@ -14,7 +14,7 @@ public:
         if(!ready)return;
         for(uint8_t ch=1;ch<=7;++ch){
             char name[8];key(ch,name);uint8_t b[CAL_BYTES];
-            if(prefs.getBytesLength(name)==sizeof(b)&&prefs.getBytes(name,b,sizeof(b))==sizeof(b))
+            if(prefs.isKey(name)&&prefs.getBytesLength(name)==sizeof(b)&&prefs.getBytes(name,b,sizeof(b))==sizeof(b))
                 decodeCalibration(b,ch,active[ch-1]);
         }
     }
