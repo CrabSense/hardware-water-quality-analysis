@@ -100,10 +100,14 @@ bool poll(){
     #if WQ_ESPNOW_FLOW
     const bool wasSynced=flowSynced;
     flowSynced=(word(res+11)&0x8000)!=0;
-    if(wasSynced&&!flowSynced){outputs.stop();linked=false;seq=word(res+9);return false;}
+    if(wasSynced&&!flowSynced){outputs.stop();linked=false;return false;}
     #endif
     // Fourth register is last accepted sequence. Sync on first connection.
+    // In flow mode STOP explicitly establishes the sequence; preserve the
+    // master counter across reconnects to avoid reusing capture IDs in one boot.
+#if !WQ_ESPNOW_FLOW
     if(!linked)seq=word(res+9);
+#endif
     linked=true;lastGood=millis();return true;
 }
 bool command(uint16_t ch,uint16_t ms){
@@ -120,7 +124,7 @@ bool command(uint16_t ch,uint16_t ms){
 #endif
     }
 #if WQ_ESPNOW_FLOW
-    else if(ch==0)flowSynced=true;
+    else if(ch==0){flowSynced=false;poll();} // ACK alone is not permission; read back the lease and E-stop state.
 #endif
     return ok;
 }

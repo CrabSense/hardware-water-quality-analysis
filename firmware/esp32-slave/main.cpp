@@ -41,7 +41,7 @@ uint16_t temperature=INVALID_TEMP;
 #endif
 void tickLoads(uint32_t now){
 #if WQ_ESPNOW_FLOW
-    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();replay=Replay{};linkSeen=false;Serial.println("FLOW LINK_EXPIRED; disarmed");}
+    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();linkSeen=false;Serial.println("FLOW LINK_EXPIRED; disarmed");}
 #endif
     if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();return;}
     const bool was=outputs.gate.channel!=0;
@@ -56,7 +56,7 @@ void handle(const uint8_t* b,size_t n){
         if(n!=8||word(b+2)!=0||word(b+4)!=8){exception(3,2);return;}
         tickLoads(millis());lastLink=millis();linkSeen=true;
 #if WQ_ESPNOW_FLOW
-        if(flowLease.poll(bus.peerSession(),lastLink)){receipt.interrupt();outputs.stop();replay=Replay{};}
+        if(flowLease.poll(bus.peerSession(),lastLink)){receipt.interrupt();outputs.stop();}
 #endif
 #if WQ_ESPNOW_DRYRUN
         const bool wasSynced=dryRun.synced;
