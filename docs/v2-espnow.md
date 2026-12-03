@@ -17,3 +17,15 @@ Only once per pair. Both builds use the same generated ignored firmware/shared/E
 CI host tests and five firmware builds must pass. On both devices see ESPNOW READY SECURE READ_ONLY, master link=1, armed=0, local=0, slave_ch=0. Capture ESPNOW STATS after at least 100 uninterrupted polls (sent=100 pass=100 fail=0 preferred; any failures investigated). Reset each board independently, confirm link loss and recovery. Counts restart on master reboot. A missing key file must fail closed, and a slave built with independent keys in a separate worktree must not link to the correctly provisioned master. Restore correct build afterward. No real load power. Host tests cover shape, freshness and single-use challenge, not radio encryption or full HMAC integration on real hardware. Wrong-key and replay radio tests remain hardware gates. PT100, ADS, calibration, sensor and assay commissioning are separate.
 
 Reference: https://docs.espressif.com/projects/esp-idf/en/v4.4.4/esp32/api-reference/network/esp_now.html
+
+
+## Isolated negative-test preparation (P3.5)
+
+Keep EITEK running the correct P3 image. Record a baseline of at least 100 uninterrupted polls, and reboot each board independently. Disconnect load power throughout. The tool prepares a new detached worktree at its own HEAD; use the approved test-tool commit, and supply the existing correctly provisioned P3 worktree via --keys-from. The original key is read locally, never changed or printed. Do not copy test headers or binaries to Git or shared storage.
+
+Run tools/prepare_espnow_negative.py --case CASE --keys-from CORRECT_WORKTREE --dest NEW_WORKTREE, choosing a new directory per case. Cases:
+- missing: no key header. Slave must report local key provisioning required; master link=0.
+- wrong-lmk: flips one LMK bit, all other fields identical. Master link=0; after at least 20 more completed polls, pass must not increase.
+- wrong-auth: flips one HMAC key bit, LMK and PMK unchanged. Same link=0 and unchanged pass criterion. This checks application authentication independently of the LMK. Master rejected counter need not increase when the slave discards the request.
+
+For each case: close slave monitor, build and upload ONLY slave-espnow-readonly from the isolated worktree to verified slave port; open slave monitor; observe master. Restore the correct slave build from the original P3 worktree and confirm link=1 and pass increasing before proceeding. Do not regenerate the original key. No automated upload or key overwrite. Record before/after counters and startup messages without exposing secrets. The helper tests key mutation only; it does not prove physical radio rejection. Replay-on-air testing, full actuator command authorization and fail-safe remain separate gates.
