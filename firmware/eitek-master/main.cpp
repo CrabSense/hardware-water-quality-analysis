@@ -880,6 +880,20 @@ void loop(){
     if(!strcmp(s,"stop")){if(no2.active())no2Fault("operator_stop");else if(no3.active())no3Fault("operator_stop");else if(nh3.active())nh3Fault("operator_stop");else stopAll();Serial.println("STOP");}
     else if(no2Cli(s)||no3Cli(s)||nh3Cli(s))return;
     else if(assayBlocked(AssayId::None,no2,no3,nh3)){Serial.println("REJECT assay owns controls; use no2/no3/nh3 status/reset");return;}
+    else if(!strcmp(s,"adc scan")){
+        if(WQ_ENABLE_OUTPUTS||outputs.gate.armed||outputs.gate.channel||remoteChannel||assayRunning()){
+            Serial.println("ADC REJECT unsafe scan");return;
+        }
+        for(uint8_t address=0x48;address<=0x4b;++address){
+            Wire.beginTransmission(address);
+            uint8_t rc=Wire.endTransmission();
+            Serial.printf("ADC PROBE address=0x%02x result=%u\n",unsigned(address),unsigned(rc));
+        }
+        adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);
+        if(adcReady)ads.setGain(GAIN_TWOTHIRDS);
+        else {adc1=NAN;adc2=NAN;}
+        Serial.printf("ADC configured=0x%02x ready=%u\n",unsigned(WQ_ADS_ADDRESS),unsigned(adcReady));
+    }
     else if(!strcmp(s,"status"))printStatus();
     else if(!strcmp(s,"inventory")){
         if(!outputs.gate.armed&&!remoteChannel&&remoteState!=STATE_CAMERA_BUSY)inventory(true,false);else Serial.println("REJECT busy");
