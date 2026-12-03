@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <Adafruit_MAX31865.h>
-#include "../shared/Hardware.h"
+#include "../shared/WaterBus.h"
 #include "../shared/Inventory.h"
 #include "../shared/Integration.h"
 #include "CameraSession.h"
@@ -11,7 +11,7 @@
 #define WQ_ENABLE_CAL_PULSE 0
 #endif
 using namespace wq;
-Outputs outputs(SLAVE_PUMPS,8);Bus bus(Serial1);Line cli;Replay replay;CameraSession camera;CalibrationStore calibration;
+Outputs outputs(SLAVE_PUMPS,8);WaterBus bus(Serial1);Line cli;Replay replay;CameraSession camera;CalibrationStore calibration;
 bool linkSeen=false;PulseReceipt receipt;
 Adafruit_MAX31865 rtd(10,&SPI);
 uint32_t lastLink=0,lastSample=0;bool rtdReady=false;

@@ -17,13 +17,18 @@ class BuildIsolation(unittest.TestCase):
         self.assertEqual({x.strip() for x in cfg["platformio"]["default_envs"].split(",")},
                          {"eitek-master", "esp32-slave"})
         targets = {"eitek-master", "esp32-slave", "esp32-camera-bench"}
-        self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")}, targets)
+        radio = {"eitek-espnow-readonly": "eitek-master", "slave-espnow-readonly": "esp32-slave"}
+        self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")}, targets | set(radio))
+        for env, target in radio.items():
+            self.assertEqual(cfg["env:" + env]["extends"], "env:" + target)
+            self.assertEqual(cfg["env:" + env]["build_src_filter"].strip(), "-<*> +<" + target + "/>")
+            self.assertIn("-DWQ_ESPNOW_READONLY=1", cfg["env:" + env]["build_flags"])
         for target in targets:
             self.assertEqual(cfg["env:" + target]["build_src_filter"].strip(),
                              "-<*> +<" + target + "/>")
         self.assertEqual(cfg["env:esp32-camera-bench"]["extends"], "env:esp32-slave")
         workflow = (ROOT / ".github/workflows/firmware.yml").read_text()
-        self.assertIn("env: [eitek-master, esp32-slave, esp32-camera-bench]", workflow)
+        self.assertIn("env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly]", workflow)
         self.assertNotIn("pio run -t upload", workflow)
 
     def test_default_control_flags_are_off(self):
