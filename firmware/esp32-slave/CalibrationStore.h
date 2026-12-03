@@ -10,7 +10,7 @@ class CalibrationStore {
     static void key(uint8_t ch,char (&name)[8]){snprintf(name,sizeof(name),"pump%u",unsigned(ch));}
 public:
     void begin(){
-        ready=prefs.begin("wq-dose-v1",false);
+        ready=prefs.begin(WQ_FLOW_SIMULATED?"wq-sim-dose":"wq-dose-v1",false);
         if(!ready)return;
         for(uint8_t ch=1;ch<=7;++ch){
             char name[8];key(ch,name);uint8_t b[CAL_BYTES];

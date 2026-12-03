@@ -10,10 +10,12 @@
 #define WQ_ESPNOW_DRYRUN 0
 #endif
 static_assert(!WQ_ESPNOW_DRYRUN||WQ_ESPNOW_READONLY,"Dry run requires secure read-only radio base");
+static_assert(!WQ_ESPNOW_FLOW||(WQ_ESPNOW_READONLY&&!WQ_ESPNOW_DRYRUN),"Flow mode must be separate from P4 dryrun");
 #define WQ_LINK_ENABLED (WQ_ENABLE_RS485 || WQ_ESPNOW_READONLY)
+#define WQ_COMMAND_LINK (WQ_ENABLE_RS485 || WQ_ESPNOW_FLOW)
 
 #if WQ_ESPNOW_READONLY
-static_assert(!WQ_ENABLE_OUTPUTS && !WQ_ENABLE_RS485, "Read-only radio: outputs and RS485 must be disabled");
+static_assert(!WQ_ENABLE_RS485&&(!WQ_ENABLE_OUTPUTS||WQ_FLOW_PHYSICAL), "Radio modes forbid RS485 and unapproved physical outputs");
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
@@ -50,7 +52,7 @@ class WaterBus {
         if(!self||!self->inbox||!mac||!bytes||n!=int(sizeof(SecureFrame))||memcmp(mac,self->peer,6))return;
         SecureFrame f{};memcpy(&f,bytes,sizeof(f));
         // No HMAC, logging or blocking in the Wi-Fi callback.
-        if(secureShape(f,WQ_ESPNOW_DRYRUN))xQueueSend(self->inbox,&f,0);
+        if(secureShape(f,WQ_ESPNOW_DRYRUN,WQ_ESPNOW_FLOW,WQ_FLOW_PHYSICAL))xQueueSend(self->inbox,&f,0);
     }
     bool check(const char* label,esp_err_t rc){
         if(rc==ESP_OK)return true;
@@ -68,7 +70,7 @@ class WaterBus {
         return auth(f,tag)&&constantEqual(tag,f.tag,32);
     }
     bool transmit(SecureFrame& f){
-        if(!secureShape(f,WQ_ESPNOW_DRYRUN)||!auth(f,f.tag))return false;
+        if(!secureShape(f,WQ_ESPNOW_DRYRUN,WQ_ESPNOW_FLOW,WQ_FLOW_PHYSICAL)||!auth(f,f.tag))return false;
         return check("send",esp_now_send(peer,reinterpret_cast<const uint8_t*>(&f),sizeof(f)));
     }
     void stats(){
@@ -104,10 +106,12 @@ public:
         if(!check("callback",esp_now_register_recv_cb(onRx))){instance()=nullptr;return;}
         randomNonce(masterSession);
         ready=true;
+        if(WQ_ESPNOW_FLOW)Serial.println(WQ_FLOW_PHYSICAL?"ESPNOW FLOW PHYSICAL SUPERVISED":"ESPNOW FLOW SIMULATION ONLY; no GPIO; no gateway");
         if(WQ_ESPNOW_DRYRUN)Serial.println("ESPNOW DRY_RUN: simulated commands only; outputs disabled");
         Serial.printf("ESPNOW READY SECURE READ_ONLY role=%s channel=%u peer=%012llX\n",WQ_ESPNOW_MASTER?"MASTER":"SLAVE",unsigned(channel),(unsigned long long)remote);
     }
     const uint8_t* peerSession()const{return current.session;}
+    void invalidateSession(){if(phase!=Idle)fail();randomNonce(masterSession);sequence=0;}
     void discard(){
         if(WQ_ESPNOW_MASTER&&phase!=Idle)fail();
         phase=Idle;
@@ -116,16 +120,16 @@ public:
     void send(const uint8_t* data,size_t n){
         if(!ready)return;
         if(WQ_ESPNOW_MASTER){
-            if(!radioRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))){Serial.println("ESPNOW REJECT write");return;}
+            if(!radioRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))&&!(WQ_ESPNOW_FLOW&&flowRequest(data,n))){Serial.println("ESPNOW REJECT write");return;}
             if(phase!=Idle)fail();
             if(++sequence==0){randomNonce(masterSession);++sequence;}
             ++sent;started=millis();pollLength=uint8_t(n);memcpy(pollData,data,n);
-            current=SecureFrame{};current.magic=SECURE_MAGIC;current.sequence=sequence;
+            current=SecureFrame{};current.magic=modeMagic(WQ_ESPNOW_FLOW,WQ_FLOW_PHYSICAL);current.sequence=sequence;
             memcpy(current.session,masterSession,16);current.kind=HELLO;
             phase=AwaitChallenge;
             if(!transmit(current))fail();
         }else if(phase==ReplyDue&&((current.kind==READ_REQUEST&&radioResponse(data,n))||
-                   (WQ_ESPNOW_DRYRUN&&current.kind==DRY_REQUEST&&dryResponse(data,n)))){
+                   ((WQ_ESPNOW_DRYRUN||WQ_ESPNOW_FLOW)&&current.kind==DRY_REQUEST&&dryResponse(data,n)))){
             phase=Idle;
             current.kind=current.kind==DRY_REQUEST?DRY_RESPONSE:READ_RESPONSE;current.length=uint8_t(n);
             memset(current.data,0,64);memcpy(current.data,data,n);
@@ -149,8 +153,8 @@ public:
             }else{
                 if(f.kind==HELLO){
                     uint8_t nonce[16];randomNonce(nonce);
-                    if(gate.issue(f,nonce,millis()))transmit(gate.challenge);
-                }else if((f.kind==READ_REQUEST||(WQ_ESPNOW_DRYRUN&&f.kind==DRY_REQUEST))&&gate.consume(f,millis(),WQ_ESPNOW_DRYRUN)){
+                    if(gate.issue(f,nonce,millis(),WQ_ESPNOW_FLOW,WQ_FLOW_PHYSICAL))transmit(gate.challenge);
+                }else if((f.kind==READ_REQUEST||((WQ_ESPNOW_DRYRUN||WQ_ESPNOW_FLOW)&&f.kind==DRY_REQUEST))&&gate.consume(f,millis(),WQ_ESPNOW_DRYRUN,WQ_ESPNOW_FLOW,WQ_FLOW_PHYSICAL)){
                     current=f;phase=ReplyDue;memcpy(out,f.data,f.length);return f.length;
                 }else ++rejected;
             }

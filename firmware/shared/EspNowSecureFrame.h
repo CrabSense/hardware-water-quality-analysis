@@ -1,8 +1,11 @@
 #pragma once
 #include "EspNowFrame.h"
 #include "EspNowDryRun.h"
+#include "EspNowFlow.h"
 namespace wq {
 constexpr uint32_t SECURE_MAGIC=0x57515033u;
+constexpr uint32_t FLOW_SIM_MAGIC=0x57514631u, FLOW_PHYSICAL_MAGIC=0x57514632u;
+inline uint32_t modeMagic(bool flow,bool physical){return flow?(physical?FLOW_PHYSICAL_MAGIC:FLOW_SIM_MAGIC):SECURE_MAGIC;}
 constexpr uint32_t CHALLENGE_MS=180;
 enum SecureKind : uint8_t { HELLO=1, CHALLENGE=2, READ_REQUEST=3, READ_RESPONSE=4, DRY_REQUEST=5, DRY_RESPONSE=6 };
 struct SecureFrame {
@@ -17,16 +20,16 @@ inline bool nonzero(const uint8_t* p,size_t n){
 inline bool constantEqual(const uint8_t* a,const uint8_t* b,size_t n){
     uint8_t diff=0;for(size_t i=0;i<n;++i)diff|=a[i]^b[i];return diff==0;
 }
-inline bool secureShape(const SecureFrame& f,bool dry=false){
-    if(f.magic!=SECURE_MAGIC||!f.sequence||!nonzero(f.session,16)||f.reserved[0]||f.reserved[1]||f.length>64)return false;
+inline bool secureShape(const SecureFrame& f,bool dry=false,bool flow=false,bool physical=false){
+    if(f.magic!=modeMagic(flow,physical)||!f.sequence||!nonzero(f.session,16)||f.reserved[0]||f.reserved[1]||f.length>64)return false;
     if(nonzero(f.data+f.length,64-f.length))return false;
     switch(f.kind){
     case HELLO:return !f.length&&!nonzero(f.nonce,16);
     case CHALLENGE:return !f.length&&nonzero(f.nonce,16);
     case READ_REQUEST:return nonzero(f.nonce,16)&&radioRequest(f.data,f.length);
     case READ_RESPONSE:return nonzero(f.nonce,16)&&radioResponse(f.data,f.length);
-    case DRY_REQUEST:return dry&&nonzero(f.nonce,16)&&dryRequest(f.data,f.length);
-    case DRY_RESPONSE:return dry&&nonzero(f.nonce,16)&&dryResponse(f.data,f.length);
+    case DRY_REQUEST:return nonzero(f.nonce,16)&&((flow&&flowRequest(f.data,f.length))||(!flow&&dry&&dryRequest(f.data,f.length)));
+    case DRY_RESPONSE:return (dry||flow)&&nonzero(f.nonce,16)&&dryResponse(f.data,f.length);
     default:return false;
     }
 }
@@ -41,16 +44,16 @@ struct ChallengeGate {
     SecureFrame challenge{};
     uint32_t issued=0;
     bool open=false;
-    bool issue(const SecureFrame& hello,const uint8_t* nonce,uint32_t now){
-        if(!secureShape(hello)||hello.kind!=HELLO||!nonzero(nonce,16))return false;
+    bool issue(const SecureFrame& hello,const uint8_t* nonce,uint32_t now,bool flow=false,bool physical=false){
+        if(!secureShape(hello,false,flow,physical)||hello.kind!=HELLO||!nonzero(nonce,16))return false;
         challenge=hello;challenge.kind=CHALLENGE;
         memcpy(challenge.nonce,nonce,16);memset(challenge.tag,0,32);
         issued=now;open=true;return true;
     }
-    bool consume(const SecureFrame& req,uint32_t now,bool dry=false){
+    bool consume(const SecureFrame& req,uint32_t now,bool dry=false,bool flow=false,bool physical=false){
         if(!open)return false;
         if(elapsed(now,issued,CHALLENGE_MS)){open=false;return false;}
-        if(!secureShape(req,dry)||(req.kind!=READ_REQUEST&&!(dry&&req.kind==DRY_REQUEST))||!sameChallenge(challenge,req))return false;
+        if(!secureShape(req,dry,flow,physical)||(req.kind!=READ_REQUEST&&!((dry||flow)&&req.kind==DRY_REQUEST))||!sameChallenge(challenge,req))return false;
         open=false;return true;
     }
 };

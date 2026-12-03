@@ -14,6 +14,9 @@
 using namespace wq;
 Outputs outputs(SLAVE_PUMPS,8);WaterBus bus(Serial1);Line cli;Replay replay;CameraSession camera;CalibrationStore calibration;
 bool linkSeen=false;PulseReceipt receipt;
+#if WQ_ESPNOW_FLOW
+FlowLease flowLease;
+#endif
 #if WQ_ESPNOW_DRYRUN
 DryRun dryRun;
 void dryStatus(const char* reason,unsigned prevChannel=0,unsigned prevArmed=0){
@@ -37,6 +40,9 @@ uint16_t temperature=INVALID_TEMP;
 #define WQ_PT100_RREF 430.0f
 #endif
 void tickLoads(uint32_t now){
+#if WQ_ESPNOW_FLOW
+    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();linkSeen=false;Serial.println("FLOW LINK_EXPIRED; disarmed");}
+#endif
     if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();return;}
     const bool was=outputs.gate.channel!=0;
     const bool due=was&&elapsed(now,outputs.gate.started,outputs.gate.duration);
@@ -49,6 +55,9 @@ void handle(const uint8_t* b,size_t n){
     if(b[1]==3){
         if(n!=8||word(b+2)!=0||word(b+4)!=8){exception(3,2);return;}
         tickLoads(millis());lastLink=millis();linkSeen=true;
+#if WQ_ESPNOW_FLOW
+        if(flowLease.poll(bus.peerSession(),lastLink)){receipt.interrupt();outputs.stop();}
+#endif
 #if WQ_ESPNOW_DRYRUN
         const bool wasSynced=dryRun.synced;
         dryRun.poll(bus.peerSession(),millis());
@@ -57,7 +66,11 @@ void handle(const uint8_t* b,size_t n){
         uint8_t r[21]={UNIT,3,16};
         put(r+3,camera.gate.state(outputs.gate));
         put(r+5,outputs.gate.channel);put(r+7,temperature);put(r+9,replay.seen?replay.seq:0);
-        put(r+11,calibration.mask());put(r+13,DOSING_PROTOCOL);
+        put(r+11,calibration.mask()
+#if WQ_ESPNOW_FLOW
+            |(flowLease.synced&&!flowLease.estopped?0x8000:0)
+#endif
+        );put(r+13,DOSING_PROTOCOL);
         put(r+15,receipt.sequence);put(r+17,receipt.result);
         bus.send(r,seal(r,19));return;
     }
@@ -74,9 +87,16 @@ void handle(const uint8_t* b,size_t n){
     if(n!=15||word(b+2)!=16||word(b+4)!=3||b[6]!=6){exception(16,3);return;}
     uint16_t seq=word(b+7),ch=word(b+9),ms=word(b+11);
     uint32_t now=millis();tickLoads(now);
+#if WQ_ESPNOW_FLOW
+    if(!flowLease.permit(bus.peerSession(),ch,now)){exception(16,3);return;}
+#endif
     // STOP always wins, even if sequence reused.
     bool ok=false;
-    if(ch==0&&ms==0){receipt.interrupt();outputs.stop();camera.cancel();ok=true;}
+    if(ch==0&&ms==0){receipt.interrupt();outputs.stop();camera.cancel();ok=true;
+#if WQ_ESPNOW_FLOW
+        flowLease.stopAccepted();
+#endif
+    }
     else if(replay.identical(seq,ch,ms)){ok=true;} // acknowledge without re-execution
     else if(!nextSequence(replay,seq)){exception(16,3);return;}
     else if(ch==CMD_CAPTURE&&ms==0&&linkSeen&&!elapsed(now,lastLink,LINK_LEASE_MS)){
@@ -84,7 +104,7 @@ void handle(const uint8_t* b,size_t n){
     }
     else if(ch==CMD_ARM&&ms==0&&linkSeen&&!outputs.gate.channel&&camera.gate.canArm()&&!elapsed(now,lastLink,LINK_LEASE_MS)){ok=outputs.arm(now);}
     else if(linkSeen&&camera.gate.canArm()&&!elapsed(now,lastLink,LINK_LEASE_MS)){
-        if(ch>=1&&ch<=7&&WQ_ENABLE_CAL_PULSE&&ms>=CAL_MIN_MS&&ms<=MAX_PULSE_MS){
+        if(ch>=1&&ch<=7&&(WQ_ENABLE_CAL_PULSE||WQ_FLOW_SIMULATED)&&ms>=CAL_MIN_MS&&ms<=MAX_PULSE_MS){
             ok=outputs.pulse(ch,ms,7,now);if(ok)receipt.begin(seq);
         }else if(ch>VOLUME_COMMAND_BASE&&ch<=VOLUME_COMMAND_BASE+7){
             const uint8_t pump=uint8_t(ch-VOLUME_COMMAND_BASE);uint16_t duration=0;
@@ -95,7 +115,10 @@ void handle(const uint8_t* b,size_t n){
         }
     }
     if(!ok){exception(16,3);return;}
-    replay.save(seq,ch,ms);lastLink=now;
+    replay.save(seq,ch,ms);
+#if !WQ_ESPNOW_FLOW
+    lastLink=now;
+#endif
     uint8_t r[8];memcpy(r,b,6);bus.send(r,seal(r,6));
 }
 void setup(){
@@ -107,13 +130,13 @@ void setup(){
     }
     Serial.println("Slave V2: remote ARM/calibration pulse/volume/capture, local status | stop | inventory | capture ID | cal list");
     inventory(false,true);
-#if WQ_ESPNOW_DRYRUN
+#if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogBegin();
 #endif
 }
 void loop(){
-#if WQ_ESPNOW_DRYRUN
-    benchWatchdogTick();
+#if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
+    benchWatchdogTick(&outputs);
 #endif
     uint32_t now=millis();tickLoads(now);
 #if WQ_ESPNOW_DRYRUN
@@ -134,6 +157,10 @@ void loop(){
     if(elapsed(now,lastSample,3000))temperature=INVALID_TEMP;
     const char* s=cli.read();
     if(s){
+#if WQ_ESPNOW_FLOW
+        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){flowLease.estop();receipt.interrupt();outputs.stop();camera.cancel();Serial.println("FLOW ESTOP latched");return;}
+        if(!strcmp(s,"flow clear")){flowLease.clear();outputs.stop();Serial.println("FLOW ESTOP cleared; remote STOP required");return;}
+#endif
 #if WQ_ESPNOW_DRYRUN
         if(!strcmp(s,"dry status")){dryStatus("STATUS");return;}
         if(!strcmp(s,"dry estop")){dryRun.emergencyStop();dryStatus("ESTOP");return;}

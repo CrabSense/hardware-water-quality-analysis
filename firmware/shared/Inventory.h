@@ -15,6 +15,7 @@ inline void portJson(bool& first,const char* id,const char* kind,const char* dir
     Serial.printf("\"assigned\":%s,\"discovery\":\"declared\",\"remoteControl\":false}",assigned?"true":"false");
 }
 inline void inventory(bool master,bool cameraSupported){
+    if(WQ_FLOW_SIMULATED){Serial.println("FLOW SIM INVENTORY withheld; do not attach production gateway");return;}
     // Stable hardware identity, not an authentication token or provisioned deviceCode.
     Serial.printf("INVENTORY {\"schemaVersion\":1,\"revision\":2,\"board\":\"%s\",\"role\":\"%s\",\"hardwareId\":\"%012llx\",\"outputsEnabled\":%s,\"rs485Enabled\":%s,\"cameraSupported\":%s,\"ports\":[",
         master?"EITEK-WERS3-8IO-4AI":"ESP32-S3-N16R8",master?"master":"slave",

@@ -16,7 +16,7 @@ class DirtyStore {
     }
 public:
     void begin(){
-        ready=prefs.begin("wq-clean-v1",false);
+        ready=prefs.begin(WQ_FLOW_SIMULATED?"wq-sim-clean":"wq-clean-v1",false);
         if(!ready)return;
         uint32_t v=prefs.getUInt("dirty",UINT32_MAX);
         dirty=decodeDirty(v);persisted=v==encodeDirty(dirty);
