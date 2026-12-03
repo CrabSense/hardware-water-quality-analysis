@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <Adafruit_ADS1X15.h>
 #include "../shared/WaterBus.h"
+#include "../shared/EspNowBenchWatchdog.h"
 #include "../shared/Inventory.h"
 #include "../shared/Integration.h"
 #include "../shared/DosingCalibration.h"
@@ -101,8 +102,18 @@ bool command(uint16_t ch,uint16_t ms){
 }
 #if WQ_ESPNOW_DRYRUN
 uint16_t drySeq=0,dryLastCh=0,dryLastMs=0;
-bool drySynced=false,dryHasLast=false;
+bool drySynced=false,dryHasLast=false,dryPaused=false;
+uint32_t dryAckAt=0,dryPauseAt=0;
 bool dryCli(const char* s){
+    // Test-only fault injection: pause heartbeat while a recent long simulated pulse is active.
+    if(!strcmp(s,"dry pause")){
+        if(dryPaused||!linked||!drySynced||!dryHasLast||dryLastCh<1||dryLastCh>7||
+           dryLastMs<5000||elapsed(millis(),dryAckAt,1000)){
+            Serial.println("DRY REJECT pause requires recent long pulse");return true;
+        }
+        dryPaused=true;dryPauseAt=millis();linked=false;drySynced=false;dryHasLast=false;
+        outputs.stop();Serial.println("DRY PAUSE heartbeat_ms=3000");return true;
+    }
     bool stop=!strcmp(s,"dry stop")||!strcmp(s,"stop");
     bool repeat=!strcmp(s,"dry repeat");
     bool arm=!strcmp(s,"dry arm");
@@ -112,7 +123,7 @@ bool dryCli(const char* s){
         if(strncmp(s,"dry ",4))return false;
         Serial.println("DRY REJECT syntax: dry stop | dry arm | dry pulse CH MS | dry repeat");return true;
     }
-    if(!linked||(!stop&&!drySynced)||(repeat&&!dryHasLast)){
+    if(dryPaused||!linked||(!stop&&!drySynced)||(repeat&&!dryHasLast)){
         Serial.println("DRY REJECT link/sync; use dry stop on healthy link");return true;
     }
     if(pulse&&(ch<1||ch>7||!ms||ms>MAX_PULSE_MS)){Serial.println("DRY REJECT range");return true;}
@@ -124,6 +135,7 @@ bool dryCli(const char* s){
     bool got=transact(req,seal(req,13),res,n,true);
     if(got&&n==8&&!memcmp(req,res,6)){
         drySeq=id;dryLastCh=c;dryLastMs=d;dryHasLast=true;
+        if(!repeat)dryAckAt=millis();
         if(stop)drySynced=true;
         Serial.printf("DRY ACK simulated seq=%u ch=%u ms=%u%s\n",unsigned(id),unsigned(c),unsigned(d),repeat?" repeat":"");
     }else if(got&&n==5&&res[1]==0x90){
@@ -811,6 +823,9 @@ void setup(){
     outputs.begin();Serial.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();Wire.begin(9,8);Wire.setTimeOut(25);
     adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);if(adcReady)ads.setGain(GAIN_TWOTHIRDS);
     bus.begin(18,17);
+#if WQ_ESPNOW_DRYRUN
+    benchWatchdogBegin();
+#endif
     Serial.println("EITEK bench V2: status | inventory | arm | pulse CH MS | calpulse CH MS | volume CH UL | capture | stop");
     inventory(true,false);
     Serial.println("CLEAN supervised: clean status | clean profile ID SOURCE FILL SETTLE DRAIN TOTAL CYCLES | clean start MASK");
@@ -821,7 +836,14 @@ void setup(){
     Serial.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
 }
 void loop(){
+    #if WQ_ESPNOW_DRYRUN
+    benchWatchdogTick();
+    #endif
     uint32_t now=millis();outputs.tick(now);
+#if WQ_ESPNOW_DRYRUN
+    if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;Serial.println("DRY RESUME heartbeat");}
+    if(!dryPaused)
+#endif
     if(elapsed(now,lastPoll,250)){lastPoll=now;bool ok=poll();if(!ok&&WQ_LINK_ENABLED){outputs.stop();
 #if WQ_ESPNOW_DRYRUN
         drySynced=false;dryHasLast=false;

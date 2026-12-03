@@ -25,6 +25,26 @@ int main(){
     req(p,1,0,0);assert(d.command(p,15,b,2104)==DryResult::Accepted);
     req(p,2,CMD_ARM,0);assert(d.command(p,15,b,2105)==DryResult::Accepted);
     d.poll(a,2106);assert(!d.simulated.armed&&!d.synced);
+    // Expire the link with a pulse still active, then require explicit STOP.
+    DryRun loss;
+    loss.poll(a,0);req(p,1,0,0);assert(loss.command(p,15,a,1)==DryResult::Accepted);
+    req(p,2,CMD_ARM,0);assert(loss.command(p,15,a,2)==DryResult::Accepted);
+    req(p,3,1,10000);assert(loss.command(p,15,a,3)==DryResult::Accepted);
+    loss.tick(1499);assert(loss.simulated.channel==1);
+    loss.tick(1500);assert(!loss.simulated.channel&&!loss.simulated.armed&&!loss.synced);
+    loss.poll(a,1501);assert(!loss.synced&&loss.pulses==1);
+    req(p,4,CMD_ARM,0);assert(loss.command(p,15,a,1502)==DryResult::Reject);
+    req(p,5,0,0);assert(loss.command(p,15,a,1503)==DryResult::Accepted);
+    req(p,6,CMD_ARM,0);assert(loss.command(p,15,a,1504)==DryResult::Accepted);
+    req(p,7,2,10000);assert(loss.command(p,15,a,1505)==DryResult::Accepted);
+    loss.emergencyStop();assert(loss.estopped&&!loss.simulated.channel&&!loss.synced);
+    loss.poll(b,1506);assert(loss.estopped);
+    req(p,8,0,0);assert(loss.command(p,15,b,1507)==DryResult::Accepted);
+    req(p,9,CMD_ARM,0);assert(loss.command(p,15,b,1508)==DryResult::Reject);
+    loss.clearEmergency();assert(!loss.estopped&&!loss.synced);
+    assert(loss.command(p,15,b,1509)==DryResult::Reject);
+    req(p,10,0,0);assert(loss.command(p,15,b,1510)==DryResult::Accepted);
+    req(p,11,CMD_ARM,0);assert(loss.command(p,15,b,1511)==DryResult::Accepted);
     SecureFrame hello{};hello.magic=SECURE_MAGIC;hello.sequence=1;hello.session[0]=1;hello.kind=HELLO;
     ChallengeGate gate;assert(gate.issue(hello,b,0));
     auto f=gate.challenge;f.kind=DRY_REQUEST;f.length=15;memcpy(f.data,p,15);
