@@ -29,6 +29,8 @@ class BuildIsolation(unittest.TestCase):
             self.assertEqual(cfg["env:"+env]["extends"],"env:"+target)
             self.assertEqual(cfg["env:"+env]["build_src_filter"].strip(),"-<*> +<gpio-bench/>")
             self.assertNotIn("WQ_GPIO_BENCH_ACTIVE_LEVEL",cfg["env:"+env]["build_flags"])
+            self.assertIn("lib_deps",cfg["env:"+env])
+            self.assertEqual(cfg["env:"+env]["lib_deps"].strip(),"", "GPIO-only build must override inherited sensor dependencies")
         for target in targets:
             self.assertEqual(cfg["env:" + target]["build_src_filter"].strip(),
                              "-<*> +<" + target + "/>")
