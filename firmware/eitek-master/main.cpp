@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <Adafruit_ADS1X15.h>
 #include "../shared/WaterBus.h"
+#include "../shared/EspNowFlow.h"
 #include "../shared/EspNowBenchWatchdog.h"
 #include "../shared/Inventory.h"
 #include "../shared/Integration.h"
