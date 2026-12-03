@@ -15,10 +15,12 @@ enum class DryResult { Reject, Accepted, Duplicate };
 struct DryRun {
     Gate simulated;
     Replay replay;
-    bool seen=false,synced=false;
+    bool seen=false,synced=false,estopped=false;
     uint8_t session[16]{};
     uint32_t lastPoll=0,arms=0,pulses=0,stops=0;
     void reset(){simulated.disarm();synced=false;replay=Replay{};}
+    void emergencyStop(){reset();estopped=true;}
+    void clearEmergency(){reset();estopped=false;} // local operator only
     void tick(uint32_t now){
         if(seen&&elapsed(now,lastPoll,LINK_LEASE_MS)){seen=false;reset();}
         simulated.tick(now);
@@ -36,7 +38,7 @@ struct DryRun {
         // STOP is always safe, and explicitly synchronizes the next sequence.
         if(ch==0){simulated.disarm();synced=true;++stops;}
         else {
-            if(!synced||!nextSequence(replay,s))return DryResult::Reject;
+            if(estopped||!synced||!nextSequence(replay,s))return DryResult::Reject;
             if(ch==CMD_ARM){
                 if(simulated.armed)return DryResult::Reject;
                 simulated.arm(now);++arms;

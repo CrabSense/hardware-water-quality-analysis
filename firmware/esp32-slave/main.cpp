@@ -2,6 +2,7 @@
 #include <SPI.h>
 #include <Adafruit_MAX31865.h>
 #include "../shared/WaterBus.h"
+#include "../shared/EspNowBenchWatchdog.h"
 #include "../shared/Inventory.h"
 #include "../shared/Integration.h"
 #include "CameraSession.h"
@@ -15,10 +16,11 @@ Outputs outputs(SLAVE_PUMPS,8);WaterBus bus(Serial1);Line cli;Replay replay;Came
 bool linkSeen=false;PulseReceipt receipt;
 #if WQ_ESPNOW_DRYRUN
 DryRun dryRun;
-void dryStatus(const char* reason){
-    Serial.printf("DRY %s simulated armed=%u ch=%u sync=%u arms=%lu pulses=%lu stops=%lu\n",reason,
+void dryStatus(const char* reason,unsigned prevChannel=0,unsigned prevArmed=0){
+    Serial.printf("DRY %s simulated armed=%u ch=%u sync=%u arms=%lu pulses=%lu stops=%lu estop=%u prev_ch=%u prev_armed=%u\n",reason,
         unsigned(dryRun.simulated.armed),unsigned(dryRun.simulated.channel),unsigned(dryRun.synced),
-        (unsigned long)dryRun.arms,(unsigned long)dryRun.pulses,(unsigned long)dryRun.stops);
+        (unsigned long)dryRun.arms,(unsigned long)dryRun.pulses,(unsigned long)dryRun.stops,
+        unsigned(dryRun.estopped),prevChannel,prevArmed);
 }
 #endif
 Adafruit_MAX31865 rtd(10,&SPI);
@@ -105,14 +107,20 @@ void setup(){
     }
     Serial.println("Slave V2: remote ARM/calibration pulse/volume/capture, local status | stop | inventory | capture ID | cal list");
     inventory(false,true);
+#if WQ_ESPNOW_DRYRUN
+    benchWatchdogBegin();
+#endif
 }
 void loop(){
+#if WQ_ESPNOW_DRYRUN
+    benchWatchdogTick();
+#endif
     uint32_t now=millis();tickLoads(now);
 #if WQ_ESPNOW_DRYRUN
     const bool wasSynced=dryRun.synced,wasArmed=dryRun.simulated.armed;
     const uint8_t wasChannel=dryRun.simulated.channel;
     dryRun.tick(now);
-    if(wasSynced&&!dryRun.synced)dryStatus("LINK_EXPIRED");
+    if(wasSynced&&!dryRun.synced)dryStatus("LINK_EXPIRED",wasChannel,wasArmed);
     else if(wasArmed!=dryRun.simulated.armed||wasChannel!=dryRun.simulated.channel)dryStatus("TIMER");
 #endif
     uint8_t buf[64];size_t n=bus.receive(buf);if(n)handle(buf,n);
@@ -128,6 +136,8 @@ void loop(){
     if(s){
 #if WQ_ESPNOW_DRYRUN
         if(!strcmp(s,"dry status")){dryStatus("STATUS");return;}
+        if(!strcmp(s,"dry estop")){dryRun.emergencyStop();dryStatus("ESTOP");return;}
+        if(!strcmp(s,"dry clear")){dryRun.clearEmergency();dryStatus("ESTOP_CLEARED");return;}
         if(!strcmp(s,"stop")){dryRun.reset();dryStatus("LOCAL_STOP");}
 #endif
         if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();Serial.println("STOP");}
