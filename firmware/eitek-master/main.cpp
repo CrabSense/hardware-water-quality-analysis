@@ -171,7 +171,27 @@ bool dryCli(const char* s){
     return true;
 }
 #endif
+bool flowReady(){
+#if WQ_ESPNOW_FLOW
+    return flowSynced&&linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS);
+#else
+    return true;
+#endif
+}
+bool masterArm(uint32_t now){return flowReady()&&outputs.arm(now);}
+bool masterPulse(uint8_t ch,uint16_t ms,uint8_t limit,uint32_t now){return flowReady()&&outputs.pulse(ch,ms,limit,now);}
 void stopAll(){outputs.stop();if(WQ_COMMAND_LINK)command(0,0);}
+// Explicit local/authorized image confirmation may re-establish the STOP
+// handshake after camera-only communication loss; never re-arm or retry a pulse.
+bool confirmImageLink(){
+#if WQ_ESPNOW_FLOW
+    if(!linked||elapsed(millis(),lastGood,LINK_LEASE_MS)||remoteState||remoteChannel||outputs.gate.armed)return false;
+    if(!flowSynced){
+        if(!command(0,0)||!poll()||!flowReady()||remoteState||remoteChannel)return false;
+    }
+#endif
+    return true;
+}
 
 // Supervised NO2: one actuator at a time; no unverified hydraulic or optical assumptions.
 void no2Fault(const char* reason){
@@ -207,7 +227,7 @@ void no2Tick(){
         const uint32_t duration=channel==1?no2.profile.sourceMs:channel==2?no2.profile.sampleMs:channel==3?no2.profile.drainMs:no2.profile.totalDrainMs;
         if(!no2Issued){
             if(!no2RemoteIdle()||outputs.gate.armed){no2Fault("local_interlock");return;}
-            if(!outputs.arm(now)||!outputs.pulse(channel,uint16_t(duration),8,now)){no2Fault("local_pulse");return;}
+            if(!masterArm(now)||!masterPulse(channel,uint16_t(duration),8,now)){no2Fault("local_pulse");return;}
             issuedAt=now;no2Issued=true;
         }else if(!outputs.gate.channel){
             if(!outputs.gate.armed||!elapsed(now,issuedAt,duration)){no2Fault("local_interrupted");return;}
@@ -272,7 +292,7 @@ bool no2Cli(const char* s){
         return true;
     }
     if(parseNumbers(s,"no2 image",v,1)){
-        if(!no2Issued||v[0]!=imageId||!no2RemoteIdle()||outputs.gate.armed||!no2.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
+        if(!no2Issued||v[0]!=imageId||!no2RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!no2.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
         else no2MoveLog();
         return true;
     }
@@ -316,7 +336,7 @@ void no3Tick(){
         const uint32_t duration=channel==1?no3.profile.sourceMs:channel==2?no3.profile.sampleMs:channel==4?no3.profile.drainMs:no3.profile.totalDrainMs;
         if(!no3Issued){
             if(!no3RemoteIdle()||outputs.gate.armed){no3Fault("local_interlock");return;}
-            if(!outputs.arm(now)||!outputs.pulse(channel,uint16_t(duration),8,now)){no3Fault("local_pulse");return;}
+            if(!masterArm(now)||!masterPulse(channel,uint16_t(duration),8,now)){no3Fault("local_pulse");return;}
             no3IssuedAt=now;no3Issued=true;
         }else if(!outputs.gate.channel){
             if(!outputs.gate.armed||!elapsed(now,no3IssuedAt,duration)){no3Fault("local_interrupted");return;}
@@ -381,7 +401,7 @@ bool no3Cli(const char* s){
         return true;
     }
     if(parseNumbers(s,"no3 image",v,1)){
-        if(!no3Issued||v[0]!=no3ImageId||!no3RemoteIdle()||outputs.gate.armed||!no3.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
+        if(!no3Issued||v[0]!=no3ImageId||!no3RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!no3.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
         else no3MoveLog();
         return true;
     }
@@ -458,7 +478,7 @@ void nh3Tick(){
         const uint32_t duration=channel==1?nh3.profile.sourceMs:channel==2?nh3.profile.sampleMs:channel==5?nh3.profile.drainMs:nh3.profile.totalDrainMs;
         if(!nh3Issued){
             if(!nh3RemoteIdle()||outputs.gate.armed){nh3Fault("local_interlock");return;}
-            if(!outputs.arm(now)||!outputs.pulse(channel,uint16_t(duration),8,now)){nh3Fault("local_pulse");return;}
+            if(!masterArm(now)||!masterPulse(channel,uint16_t(duration),8,now)){nh3Fault("local_pulse");return;}
             nh3IssuedAt=now;nh3Issued=true;
         }else if(!outputs.gate.channel){
             if(!outputs.gate.armed||!elapsed(now,nh3IssuedAt,duration)){nh3Fault("local_interrupted");return;}
@@ -530,7 +550,7 @@ bool nh3Cli(const char* s){
         return true;
     }
     if(parseNumbers(s,"nh3 image",v,1)){
-        if(!nh3Issued||v[0]!=nh3ImageId||!nh3RemoteIdle()||outputs.gate.armed||!nh3.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
+        if(!nh3Issued||v[0]!=nh3ImageId||!nh3RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!nh3.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
         else nh3MoveLog();
         return true;
     }
@@ -605,7 +625,7 @@ bool batchConfirm(uint8_t id){
 }
 bool batchConfirmImage(uint8_t id,uint32_t capture){
     if(batch.work!=BatchWork::Image||batch.owner!=id||!batchOptical||!batchImageIssued(id)
-        ||capture!=batchCaptureId(id)||!batchIdleRemote()||elapsed(millis(),batch.workAt,BATCH_IMAGE_MS))return false;
+        ||capture!=batchCaptureId(id)||!batchIdleRemote()||elapsed(millis(),batch.workAt,BATCH_IMAGE_MS)||!confirmImageLink())return false;
     const uint32_t now=millis();
     bool ok=id==1?no2.imageConfirmed(now):id==2?no3.imageConfirmed(now):nh3.imageConfirmed(now);
     if(!ok)return false;
@@ -651,7 +671,7 @@ void batchTick(){
     if(batch.work==BatchWork::Total){
         if(!linked||remoteState||remoteChannel){batchFault("total_interlock");return;}
         if(!batchTotalIssued){
-            if(!batchIdleRemote()||!outputs.arm(now)||!outputs.pulse(7,uint16_t(batchTotalMs),8,now)){batchFault("total_start");return;}
+            if(!batchIdleRemote()||!masterArm(now)||!masterPulse(7,uint16_t(batchTotalMs),8,now)){batchFault("total_start");return;}
             batchTotalAt=now;batchTotalIssued=true;
         }else if(!outputs.gate.channel){
             if(!outputs.gate.armed||!elapsed(now,batchTotalAt,batchTotalMs)){batchFault("total_interrupted");return;}
@@ -745,7 +765,7 @@ void cleanTick(){
     const uint8_t channel=cleaning.channel();
     if(channel){
         if(!cleanIssued){
-            if(!cleanIdleRemote()||!outputs.arm(now)||!outputs.pulse(channel,uint16_t(cleaning.duration()),8,now)){
+            if(!cleanIdleRemote()||!masterArm(now)||!masterPulse(channel,uint16_t(cleaning.duration()),8,now)){
                 cleanFault("pulse_rejected");return;
             }
             cleanPulseAt=now;cleanIssued=true;
@@ -775,7 +795,7 @@ bool cleanCli(const char* cmd){
     }
     if(parseNumbers(cmd,"clean start",v,1)){
         if(!(WQ_ENABLE_CLEAN_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||assayRunning()
-            ||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||v[0]<1||v[0]>ALL_VIALS||!dirtyStore.healthy()){
+            ||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||!flowReady()||v[0]<1||v[0]>ALL_VIALS||!dirtyStore.healthy()){
             Serial.println("REJECT clean start");return true;
         }
         const uint8_t m=uint8_t(v[0]);
@@ -897,6 +917,9 @@ void loop(){
     }
     no2Tick();no3Tick();nh3Tick();
     const char* s=cli.read();if(!s)return;
+#if WQ_ESPNOW_FLOW
+    if(!strcmp(s,"flow status")){Serial.printf("FLOW mode=%s link=%u sync=%u local=%u remote=%u\n",WQ_FLOW_PHYSICAL?"physical":"simulation",unsigned(linked),unsigned(flowSynced),unsigned(outputs.gate.channel),unsigned(remoteChannel));return;}
+#endif
     #if WQ_ESPNOW_DRYRUN
     if(dryCli(s))return;
     #endif
@@ -928,11 +951,11 @@ void loop(){
         else Serial.println("REJECT: capture not acknowledged");
     }else if(!strcmp(s,"arm")){if(!WQ_COMMAND_LINK||!canMasterArm(linked,outputs.gate.channel!=0,remoteState,remoteChannel)){Serial.println("REJECT: link or remote busy/fault");return;}
         if(!dirtyStore.mark(ALL_VIALS)){Serial.println("REJECT dirty journal");return;}
-        if(!outputs.arm(millis())){Serial.println("REJECT: outputs disabled");return;}
+        if(!masterArm(millis())){Serial.println("REJECT: outputs disabled");return;}
         if(!command(CMD_ARM,0))outputs.stop();else remoteState=1;Serial.println(outputs.gate.armed?"ARM request accepted":"REJECT");}
     else if(parsePulse(s,"pulse",ch,ms)){
         // Reserve OUT6 for inactive vial. No concurrent local/remote loads during bench tests.
-        bool ok=ch>=1&&ch<=8&&ch!=6&&ms<=MAX_PULSE_MS&&linked&&remoteState==1&&remoteChannel==0&&outputs.pulse(ch,ms,8,millis());
+        bool ok=ch>=1&&ch<=8&&ch!=6&&ms<=MAX_PULSE_MS&&linked&&remoteState==1&&remoteChannel==0&&masterPulse(ch,ms,8,millis());
         Serial.println(ok?"OK":"REJECT");
     }else if(parseNumbers(s,"calpulse",args,2)||parseNumbers(s,"volume",args,2)){
         outputs.tick(millis());const bool raw=!strncmp(s,"calpulse ",9);
