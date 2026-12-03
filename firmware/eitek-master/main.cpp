@@ -71,15 +71,15 @@ float adc1=NAN,adc2=NAN;
 #ifndef WQ_TDS_FACTOR
 #define WQ_TDS_FACTOR 0.0f
 #endif
-bool transact(uint8_t* req,size_t n,uint8_t* res,size_t& rn){
+bool transact(uint8_t* req,size_t n,uint8_t* res,size_t& rn,bool dry=false){
     if(!WQ_LINK_ENABLED)return false;
-    if(WQ_ESPNOW_READONLY&&req[1]!=3)return false;
+    if(WQ_ESPNOW_READONLY&&req[1]!=3&&!(WQ_ESPNOW_DRYRUN&&dry&&req[1]==16))return false;
     bus.discard();bus.send(req,n);
     uint32_t start=millis();
     while(!elapsed(millis(),start,180)){
         outputs.tick(millis());
         rn=bus.receive(res);
-        if(rn&&valid(res,rn)&&res[0]==UNIT&&res[1]==req[1])return true;
+        if(rn&&valid(res,rn)&&res[0]==UNIT&&(res[1]==req[1]||(dry&&res[1]==uint8_t(req[1]|0x80))))return true;
         delay(1);
     }
     return false;
@@ -99,6 +99,42 @@ bool command(uint16_t ch,uint16_t ms){
     bool ok=transact(req,seal(req,13),res,n)&&n==8&&!memcmp(req,res,6);
     if(!ok){linked=false;outputs.stop();}return ok;
 }
+#if WQ_ESPNOW_DRYRUN
+uint16_t drySeq=0,dryLastCh=0,dryLastMs=0;
+bool drySynced=false,dryHasLast=false;
+bool dryCli(const char* s){
+    bool stop=!strcmp(s,"dry stop")||!strcmp(s,"stop");
+    bool repeat=!strcmp(s,"dry repeat");
+    bool arm=!strcmp(s,"dry arm");
+    unsigned ch=0,ms=0;
+    bool pulse=parsePulse(s,"dry pulse",ch,ms);
+    if(!stop&&!repeat&&!arm&&!pulse){
+        if(strncmp(s,"dry ",4))return false;
+        Serial.println("DRY REJECT syntax: dry stop | dry arm | dry pulse CH MS | dry repeat");return true;
+    }
+    if(!linked||(!stop&&!drySynced)||(repeat&&!dryHasLast)){
+        Serial.println("DRY REJECT link/sync; use dry stop on healthy link");return true;
+    }
+    if(pulse&&(ch<1||ch>7||!ms||ms>MAX_PULSE_MS)){Serial.println("DRY REJECT range");return true;}
+    const uint16_t id=repeat?drySeq:uint16_t(drySeq+1);
+    const uint16_t c=repeat?dryLastCh:arm?CMD_ARM:stop?0:uint16_t(ch);
+    const uint16_t d=repeat?dryLastMs:pulse?uint16_t(ms):0;
+    uint8_t req[15]={UNIT,16,0,16,0,3,6},res[64];size_t n=0;
+    put(req+7,id);put(req+9,c);put(req+11,d);
+    bool got=transact(req,seal(req,13),res,n,true);
+    if(got&&n==8&&!memcmp(req,res,6)){
+        drySeq=id;dryLastCh=c;dryLastMs=d;dryHasLast=true;
+        if(stop)drySynced=true;
+        Serial.printf("DRY ACK simulated seq=%u ch=%u ms=%u%s\n",unsigned(id),unsigned(c),unsigned(d),repeat?" repeat":"");
+    }else if(got&&n==5&&res[1]==0x90){
+        Serial.printf("DRY REJECT remote seq=%u\n",unsigned(id));
+    }else{
+        drySynced=false;dryHasLast=false;
+        Serial.println("DRY TIMEOUT outcome unknown; use dry stop after link recovery");
+    }
+    return true;
+}
+#endif
 void stopAll(){outputs.stop();if(WQ_ENABLE_RS485)command(0,0);}
 
 // Supervised NO2: one actuator at a time; no unverified hydraulic or optical assumptions.
@@ -786,7 +822,11 @@ void setup(){
 }
 void loop(){
     uint32_t now=millis();outputs.tick(now);
-    if(elapsed(now,lastPoll,250)){lastPoll=now;bool ok=poll();if(!ok&&WQ_LINK_ENABLED)outputs.stop();}
+    if(elapsed(now,lastPoll,250)){lastPoll=now;bool ok=poll();if(!ok&&WQ_LINK_ENABLED){outputs.stop();
+#if WQ_ESPNOW_DRYRUN
+        drySynced=false;dryHasLast=false;
+#endif
+    }}
     if(!cleaning.active()&&!batch.running()&&!no2.active()&&!no3.active()&&!nh3.active()&&!outputs.gate.channel&&remoteChannel==0&&elapsed(now,lastSample,1000)){lastSample=now;
         // Check bus presence before library conversion to avoid missing-device busy wait.
         if(adcReady){Wire.beginTransmission(WQ_ADS_ADDRESS);if(Wire.endTransmission()==0){
@@ -810,6 +850,9 @@ void loop(){
     }
     no2Tick();no3Tick();nh3Tick();
     const char* s=cli.read();if(!s)return;
+    #if WQ_ESPNOW_DRYRUN
+    if(dryCli(s))return;
+    #endif
     if(gatewayCli(s)||cleanCli(s)||batchCli(s))return;
     unsigned ch=0,ms=0;uint32_t args[2]={};
     if(!strcmp(s,"stop")){if(no2.active())no2Fault("operator_stop");else if(no3.active())no3Fault("operator_stop");else if(nh3.active())nh3Fault("operator_stop");else stopAll();Serial.println("STOP");}

@@ -29,3 +29,20 @@ Run tools/prepare_espnow_negative.py --case CASE --keys-from CORRECT_WORKTREE --
 - wrong-auth: flips one HMAC key bit, LMK and PMK unchanged. Same link=0 and unchanged pass criterion. This checks application authentication independently of the LMK. Master rejected counter need not increase when the slave discards the request.
 
 For each case: close slave monitor, build and upload ONLY slave-espnow-readonly from the isolated worktree to verified slave port; open slave monitor; observe master. Restore the correct slave build from the original P3 worktree and confirm link=1 and pass increasing before proceeding. Do not regenerate the original key. No automated upload or key overwrite. Record before/after counters and startup messages without exposing secrets. The helper tests key mutation only; it does not prove physical radio rejection. Replay-on-air testing, full actuator command authorization and fail-safe remain separate gates.
+
+
+## P4.1 secure command dry run (separate opt-in builds)
+
+P3 physical evidence: correct-key restoration 20/20; wrong HMAC and missing keys each 20/20 rejected; wrong LMK preliminary link loss and restoration. User deferred dedicated on-air replay acceptance; not marked PASS. P3 remains read-only and available. P4 adds authenticated, single-use challenge protected function-16 simulation in new eitek-espnow-dryrun and slave-espnow-dryrun environments. No physical GPIO output, capture or dose/volume operations via radio. This is not approval to connect loads. Existing assay preflights remain disabled for radio.
+
+Use new worktree at P4 commit. Copy the existing ignored EspNowKeys.local.h locally without displaying it, check ignored status first, and never commit or regenerate keys. Build and upload both new environments individually. Keep load power physically disconnected. Open both UART monitors with send_on_enter. On master, wait for link=1, then:
+    dry stop
+    dry pulse 1 1000
+    dry arm
+    dry pulse 1 1000
+    dry repeat
+    dry stop
+
+Expected: STOP ACK; unarmed pulse remote REJECT; ARM ACK; pulse ACK; repeat ACK without incrementing slave pulses or changing timer; STOP ACK. Slave prints DRY ACCEPTED/DUPLICATE/REJECT and simulated state/counters. Repeat sends a fresh authenticated transaction for the same logical command, not a literal recorded radio packet. In slave monitor, dry status prints simulation state. Master ordinary assay/control commands cannot write via radio. Master normal stop maps to simulated stop in this bench build. Slave local stop resets simulation.
+
+Link lease expires after 1500 ms without valid status polls and clears simulation/sync; ARM lease and pulse timers use existing Gate. A changed master session disarms simulation; explicit STOP resynchronizes after link loss/reset. No automatic resend after timeout. Reset master or hold it off; observe slave DRY LINK_EXPIRED or SESSION_RESET with armed=0 ch=0. Recover connection, use dry stop before rearming. The real firmware status fields armed/local/slave_ch remain zero; DRY logs are separate simulation. ESPNOW STATS counts authenticated transport transactions (including command exceptions), not physical execution. CI host tests cover interlock, logical duplicate, timeout and session change; on-air replay and real output fail-safe still require independent verification before enabling actual actuators.

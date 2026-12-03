@@ -13,6 +13,14 @@
 using namespace wq;
 Outputs outputs(SLAVE_PUMPS,8);WaterBus bus(Serial1);Line cli;Replay replay;CameraSession camera;CalibrationStore calibration;
 bool linkSeen=false;PulseReceipt receipt;
+#if WQ_ESPNOW_DRYRUN
+DryRun dryRun;
+void dryStatus(const char* reason){
+    Serial.printf("DRY %s simulated armed=%u ch=%u sync=%u arms=%lu pulses=%lu stops=%lu\n",reason,
+        unsigned(dryRun.simulated.armed),unsigned(dryRun.simulated.channel),unsigned(dryRun.synced),
+        (unsigned long)dryRun.arms,(unsigned long)dryRun.pulses,(unsigned long)dryRun.stops);
+}
+#endif
 Adafruit_MAX31865 rtd(10,&SPI);
 uint32_t lastLink=0,lastSample=0;bool rtdReady=false;
 uint16_t temperature=INVALID_TEMP;
@@ -39,6 +47,11 @@ void handle(const uint8_t* b,size_t n){
     if(b[1]==3){
         if(n!=8||word(b+2)!=0||word(b+4)!=8){exception(3,2);return;}
         tickLoads(millis());lastLink=millis();linkSeen=true;
+#if WQ_ESPNOW_DRYRUN
+        const bool wasSynced=dryRun.synced;
+        dryRun.poll(bus.peerSession(),millis());
+        if(wasSynced&&!dryRun.synced)dryStatus("SESSION_RESET");
+#endif
         uint8_t r[21]={UNIT,3,16};
         put(r+3,camera.gate.state(outputs.gate));
         put(r+5,outputs.gate.channel);put(r+7,temperature);put(r+9,replay.seen?replay.seq:0);
@@ -46,6 +59,15 @@ void handle(const uint8_t* b,size_t n){
         put(r+15,receipt.sequence);put(r+17,receipt.result);
         bus.send(r,seal(r,19));return;
     }
+#if WQ_ESPNOW_DRYRUN
+    // All radio writes terminate here. Never fall through to physical commands.
+    if(b[1]==16){
+        const auto result=dryRun.command(b,n,bus.peerSession(),millis());
+        if(result==DryResult::Reject){dryStatus("REJECT");exception(16,3);return;}
+        dryStatus(result==DryResult::Duplicate?"DUPLICATE":"ACCEPTED");
+        uint8_t r[8];memcpy(r,b,6);bus.send(r,seal(r,6));return;
+    }
+#endif
     if(b[1]!=16){exception(b[1],1);return;}
     if(n!=15||word(b+2)!=16||word(b+4)!=3||b[6]!=6){exception(16,3);return;}
     uint16_t seq=word(b+7),ch=word(b+9),ms=word(b+11);
@@ -86,6 +108,13 @@ void setup(){
 }
 void loop(){
     uint32_t now=millis();tickLoads(now);
+#if WQ_ESPNOW_DRYRUN
+    const bool wasSynced=dryRun.synced,wasArmed=dryRun.simulated.armed;
+    const uint8_t wasChannel=dryRun.simulated.channel;
+    dryRun.tick(now);
+    if(wasSynced&&!dryRun.synced)dryStatus("LINK_EXPIRED");
+    else if(wasArmed!=dryRun.simulated.armed||wasChannel!=dryRun.simulated.channel)dryStatus("TIMER");
+#endif
     uint8_t buf[64];size_t n=bus.receive(buf);if(n)handle(buf,n);
     // MAX31865 library conversion blocks ~75ms. Never sample during active dosing;
     // this avoids delaying OFF timing. Publish invalid if old temperature too stale.
@@ -97,6 +126,10 @@ void loop(){
     if(elapsed(now,lastSample,3000))temperature=INVALID_TEMP;
     const char* s=cli.read();
     if(s){
+#if WQ_ESPNOW_DRYRUN
+        if(!strcmp(s,"dry status")){dryStatus("STATUS");return;}
+        if(!strcmp(s,"stop")){dryRun.reset();dryStatus("LOCAL_STOP");}
+#endif
         if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();Serial.println("STOP");}
         else if(!strcmp(s,"status"))Serial.printf("armed=%d ch=%u temp_raw=%u camera_state=%u\n",outputs.gate.armed,outputs.gate.channel,temperature,camera.gate.state(outputs.gate));
         else if(!strcmp(s,"inventory")){

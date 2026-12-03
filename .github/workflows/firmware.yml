@@ -22,6 +22,7 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/gateway_test.cpp -o /tmp/gateway-test && /tmp/gateway-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/espnow_frame_test.cpp -o /tmp/espnow-frame && /tmp/espnow-frame
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/espnow_secure_test.cpp -o /tmp/espnow-secure && /tmp/espnow-secure
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/espnow_dryrun_test.cpp -o /tmp/espnow-dryrun && /tmp/espnow-dryrun
       - run: python3 -m py_compile tools/provision_espnow.py tools/prepare_espnow_negative.py
       - run: python3 -m unittest discover -s tests -p 'test_espnow_negative.py'
       - run: python3 -m unittest discover -s tests -p 'test_camera*.py'
@@ -31,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly]
+        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
