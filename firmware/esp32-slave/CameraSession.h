@@ -7,13 +7,13 @@
 #include "../shared/Integration.h"
 
 #ifndef WQ_CAMERA_WIDTH
-#define WQ_CAMERA_WIDTH 320
+#define WQ_CAMERA_WIDTH 160
 #endif
 #ifndef WQ_CAMERA_HEIGHT
-#define WQ_CAMERA_HEIGHT 240
+#define WQ_CAMERA_HEIGHT 120
 #endif
 #ifndef WQ_CAMERA_FPS
-#define WQ_CAMERA_FPS 15
+#define WQ_CAMERA_FPS 20
 #endif
 namespace wq {
 // Control state belongs only to loop(). The UVC callback owns no GPIO and
