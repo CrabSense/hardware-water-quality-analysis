@@ -2,10 +2,14 @@
 #include "EspNowFrame.h"
 #include "EspNowDryRun.h"
 #include "EspNowFlow.h"
+#include "SensorRadio.h"
+#ifndef WQ_SENSOR_RADIO
+#define WQ_SENSOR_RADIO 0
+#endif
 namespace wq {
 constexpr uint32_t SECURE_MAGIC=0x57515033u;
 constexpr uint32_t FLOW_SIM_MAGIC=0x57514631u, FLOW_PHYSICAL_MAGIC=0x57514632u;
-inline uint32_t modeMagic(bool flow,bool physical){return flow?(physical?FLOW_PHYSICAL_MAGIC:FLOW_SIM_MAGIC):SECURE_MAGIC;}
+inline uint32_t modeMagic(bool flow,bool physical){return WQ_SENSOR_RADIO?SENSOR_MAGIC:flow?(physical?FLOW_PHYSICAL_MAGIC:FLOW_SIM_MAGIC):SECURE_MAGIC;}
 constexpr uint32_t CHALLENGE_MS=180;
 enum SecureKind : uint8_t { HELLO=1, CHALLENGE=2, READ_REQUEST=3, READ_RESPONSE=4, DRY_REQUEST=5, DRY_RESPONSE=6 };
 struct SecureFrame {
@@ -20,14 +24,17 @@ inline bool nonzero(const uint8_t* p,size_t n){
 inline bool constantEqual(const uint8_t* a,const uint8_t* b,size_t n){
     uint8_t diff=0;for(size_t i=0;i<n;++i)diff|=a[i]^b[i];return diff==0;
 }
+inline bool secureReadRequest(const uint8_t* p,size_t n){return WQ_SENSOR_RADIO?sensorRequest(p,n):radioRequest(p,n);}
+inline bool secureReadResponse(const uint8_t* p,size_t n){return WQ_SENSOR_RADIO?sensorResponse(p,n):radioResponse(p,n);}
 inline bool secureShape(const SecureFrame& f,bool dry=false,bool flow=false,bool physical=false){
+    if(WQ_SENSOR_RADIO&&(dry||flow||physical))return false;
     if(f.magic!=modeMagic(flow,physical)||!f.sequence||!nonzero(f.session,16)||f.reserved[0]||f.reserved[1]||f.length>64)return false;
     if(nonzero(f.data+f.length,64-f.length))return false;
     switch(f.kind){
     case HELLO:return !f.length&&!nonzero(f.nonce,16);
     case CHALLENGE:return !f.length&&nonzero(f.nonce,16);
-    case READ_REQUEST:return nonzero(f.nonce,16)&&radioRequest(f.data,f.length);
-    case READ_RESPONSE:return nonzero(f.nonce,16)&&radioResponse(f.data,f.length);
+    case READ_REQUEST:return nonzero(f.nonce,16)&&secureReadRequest(f.data,f.length);
+    case READ_RESPONSE:return nonzero(f.nonce,16)&&secureReadResponse(f.data,f.length);
     case DRY_REQUEST:return nonzero(f.nonce,16)&&((flow&&flowRequest(f.data,f.length))||(!flow&&dry&&dryRequest(f.data,f.length)));
     case DRY_RESPONSE:return (dry||flow)&&nonzero(f.nonce,16)&&dryResponse(f.data,f.length);
     default:return false;
