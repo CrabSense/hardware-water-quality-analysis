@@ -41,9 +41,9 @@ uint16_t temperature=INVALID_TEMP;
 #endif
 void tickLoads(uint32_t now){
 #if WQ_ESPNOW_FLOW
-    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();linkSeen=false;Serial.println("FLOW LINK_EXPIRED; disarmed");}
+    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();linkSeen=false;Serial.println("FLOW LINK_EXPIRED; disarmed");}
 #endif
-    if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();return;}
+    if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();return;}
     const bool was=outputs.gate.channel!=0;
     const bool due=was&&elapsed(now,outputs.gate.started,outputs.gate.duration);
     outputs.tick(now);
@@ -56,7 +56,7 @@ void handle(const uint8_t* b,size_t n){
         if(n!=8||word(b+2)!=0||word(b+4)!=8){exception(3,2);return;}
         tickLoads(millis());lastLink=millis();linkSeen=true;
 #if WQ_ESPNOW_FLOW
-        if(flowLease.poll(bus.peerSession(),lastLink)){receipt.interrupt();outputs.stop();}
+        if(flowLease.poll(bus.peerSession(),lastLink)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();}
 #endif
 #if WQ_ESPNOW_DRYRUN
         const bool wasSynced=dryRun.synced;
@@ -92,7 +92,7 @@ void handle(const uint8_t* b,size_t n){
 #endif
     // STOP always wins, even if sequence reused.
     bool ok=false;
-    if(ch==0&&ms==0){receipt.interrupt();outputs.stop();camera.cancel();ok=true;
+    if(ch==0&&ms==0){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();ok=true;
 #if WQ_ESPNOW_FLOW
         flowLease.stopAccepted();
 #endif
@@ -158,7 +158,7 @@ void loop(){
     const char* s=cli.read();
     if(s){
 #if WQ_ESPNOW_FLOW
-        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){flowLease.estop();receipt.interrupt();outputs.stop();camera.cancel();Serial.println("FLOW ESTOP latched");return;}
+        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){flowLease.estop();receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();Serial.println("FLOW ESTOP latched");return;}
         if(!strcmp(s,"flow clear")){flowLease.clear();outputs.stop();Serial.println("FLOW ESTOP cleared; remote STOP required");return;}
 #endif
 #if WQ_ESPNOW_DRYRUN
@@ -167,7 +167,7 @@ void loop(){
         if(!strcmp(s,"dry clear")){dryRun.clearEmergency();dryStatus("ESTOP_CLEARED");return;}
         if(!strcmp(s,"stop")){dryRun.reset();dryStatus("LOCAL_STOP");}
 #endif
-        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();Serial.println("STOP");}
+        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();Serial.println("STOP");}
         else if(!strcmp(s,"status"))Serial.printf("armed=%d ch=%u temp_raw=%u camera_state=%u\n",outputs.gate.armed,outputs.gate.channel,temperature,camera.gate.state(outputs.gate));
         else if(!strcmp(s,"inventory")){
             if(!outputs.gate.armed&&!camera.gate.busy())inventory(false,true);else Serial.println("REJECT busy");
