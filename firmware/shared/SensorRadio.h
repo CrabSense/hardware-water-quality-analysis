@@ -8,14 +8,14 @@ struct SensorRaw {
     uint32_t boot=0, sequence=0, sampledAt=0;
     uint16_t phMv=SENSOR_INVALID,tdsMv=SENSOR_INVALID,rtd=SENSOR_INVALID,fault=SENSOR_INVALID;
 };
-inline void put32(uint8_t* p,uint32_t v){put(p,uint16_t(v>>16));put(p+2,uint16_t(v));}
+inline void sensorPut32(uint8_t* p,uint32_t v){put(p,uint16_t(v>>16));put(p+2,uint16_t(v));}
 inline uint32_t word32(const uint8_t* p){return (uint32_t(word(p))<<16)|word(p+2);}
 inline bool sensorRequest(const uint8_t* p,size_t n){
     return n==8&&p[0]==UNIT&&p[1]==3&&word(p+2)==0&&word(p+4)==SENSOR_REGS&&valid(p,n);
 }
 inline size_t sensorReply(uint8_t* p,const SensorRaw& s,uint32_t now){
     p[0]=UNIT;p[1]=3;p[2]=SENSOR_REGS*2;
-    put(p+3,SENSOR_SCHEMA);put32(p+5,s.boot);put32(p+9,s.sequence);
+    put(p+3,SENSOR_SCHEMA);sensorPut32(p+5,s.boot);sensorPut32(p+9,s.sequence);
     uint32_t age=now-s.sampledAt;
     const bool fresh=s.sequence&&age<SENSOR_MAX_AGE;
     put(p+13,fresh?uint16_t(age):SENSOR_INVALID);
