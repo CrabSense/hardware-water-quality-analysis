@@ -212,7 +212,7 @@ void no2MoveLog(){
     if(no2.step==No2Step::Complete){stopAll();Serial.println("NO2 COMPLETE supervised sequence only; concentration not computed");}
 }
 bool no2RemoteIdle(){
-    return linked&&remoteChannel==0&&remoteState==0;
+    return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
 }
 bool no2Preflight(){
     if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no2Profile.valid()||outputs.gate.armed||!no2RemoteIdle()||(calMask&3)!=3)return false;
@@ -320,7 +320,7 @@ void no3MoveLog(){
     if(no3.step==No3Step::Complete){stopAll();Serial.println("NO3 COMPLETE supervised sequence only; concentration not computed");}
 }
 bool no3RemoteIdle(){
-    return linked&&remoteChannel==0&&remoteState==0;
+    return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
 }
 bool no3Preflight(){
     if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no3Profile.valid()||outputs.gate.armed||!no3RemoteIdle()||(calMask&NO3_CAL_MASK)!=NO3_CAL_MASK)return false;
@@ -463,7 +463,7 @@ void nh3MoveLog(){
     if(nh3.step==Nh3Step::Complete){stopAll();Serial.println("NH3 COMPLETE supervised sequence only; concentration not computed");}
 }
 bool nh3RemoteIdle(){
-    return linked&&remoteChannel==0&&remoteState==0;
+    return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
 }
 bool nh3Preflight(){
     if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!nh3Profile.valid()||outputs.gate.armed||!nh3RemoteIdle()||(calMask&NH3_CAL_MASK)!=NH3_CAL_MASK)return false;
@@ -605,7 +605,7 @@ bool batchStart(uint32_t mask,bool scheduled){
     Serial.printf("BATCH START %s mode=%s mask=%lu\n",batchId,scheduled?"scheduled":"manual",(unsigned long)mask);batchStatus();return true;
 }
 bool batchBeginPrep(uint8_t id){
-    if(routePrompt!=id||elapsed(millis(),routeAt,120000)||!batchIdleRemote()||!batch.beginPrep(id,millis()))return false;
+    if(elapsed(millis(),batch.since,BATCH_LIMIT_MS)||routePrompt!=id||elapsed(millis(),routeAt,120000)||!batchIdleRemote()||!batch.beginPrep(id,millis()))return false;
     routePrompt=0;bool ok=false;uint32_t now=millis();
     if(id==1){ok=no2.start(no2Profile,now);imageId=0;no2MoveLog();}
     else if(id==2){ok=no3.start(no3Profile,now);no3ImageId=0;no3MoveLog();}
@@ -617,6 +617,7 @@ bool batchBeginPrep(uint8_t id){
 }
 bool batchConfirm(uint8_t id){
     if(batch.work!=BatchWork::Prep||batch.owner!=id||!batchIdleRemote())return false;
+    if(elapsed(millis(),batch.since,BATCH_LIMIT_MS)){batchFault("batch_timeout");return false;}
     uint32_t now=millis();
     if(elapsed(now,batch.workAt,BATCH_PREP_MS)||batch.due(now)){batchFault("prep_deadline");return false;}
     bool ok=id==1?no2.confirm(now):id==2?no3.confirm(now):nh3.confirm(now);
@@ -630,12 +631,13 @@ bool batchConfirm(uint8_t id){
 }
 bool batchConfirmImage(uint8_t id,uint32_t capture){
     if(batch.work!=BatchWork::Image||batch.owner!=id||!batchOptical||!batchImageIssued(id)
-        ||capture!=batchCaptureId(id)||!batchIdleRemote()||elapsed(millis(),batch.workAt,BATCH_IMAGE_MS)||!confirmImageLink())return false;
+        ||capture!=batchCaptureId(id)||!batchIdleRemote()||!batch.canEndImage(millis())||!confirmImageLink())return false;
     const uint32_t now=millis();
+    if(!batch.canEndImage(now))return false;
     bool ok=id==1?no2.imageConfirmed(now):id==2?no3.imageConfirmed(now):nh3.imageConfirmed(now);
     if(!ok)return false;
     if(id==1)no2MoveLog();else if(id==2)no3MoveLog();else nh3MoveLog();
-    batchOptical=false;batch.endImage();batchStatus();return true;
+    batchOptical=false;if(!batch.endImage(now)){batchFault("image_transition");return false;}batchStatus();return true;
 }
 void batchTick(){
     if(!batch.running())return;
