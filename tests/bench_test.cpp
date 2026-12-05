@@ -12,4 +12,7 @@ int main(){
     uint8_t f[8]={1,3,0,0,0,4};assert(seal(f,6)==8);assert(f[6]==0x44&&f[7]==0x9);assert(valid(f,8));f[3]^=1;assert(!valid(f,8));
     Replay r;assert(!r.conflict(1));r.save(1,2,300);assert(r.identical(1,2,300));assert(r.conflict(1)&&!r.identical(1,3,300));
     unsigned ch,ms;assert(parsePulse("dose 1 100","dose",ch,ms)&&ch==1&&ms==100);assert(!parsePulse("dose 1 100 x","dose",ch,ms));
+    Replay stopped;stopped.save(12,1,500);assert(stopped.identical(12,1,500));
+    stopped.invalidateMotionReplay();assert(!stopped.identical(12,1,500));assert(stopped.conflict(12));
+    stopped.save(13,0,0);stopped.invalidateMotionReplay();assert(stopped.identical(13,0,0));
 }

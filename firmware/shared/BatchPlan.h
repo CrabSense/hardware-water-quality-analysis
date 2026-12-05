@@ -54,7 +54,7 @@ struct BatchPlan {
         reactionAt[owner-1]=now;reacting|=batchBit(owner);release();return true;
     }
     bool dispatchAllowed(uint32_t now)const{
-        return work==BatchWork::Image&&batchBit(owner)
+        return running()&&work==BatchWork::Image&&batchBit(owner)&&!elapsed(now,since,BATCH_LIMIT_MS)
             &&uint32_t(now-reactionAt[owner-1])-batchReactionMs(owner)<BATCH_DISPATCH_MS;
     }
     bool beginImage(uint8_t id,uint32_t now){
@@ -62,8 +62,11 @@ struct BatchPlan {
         if(uint32_t(now-reactionAt[id-1])-batchReactionMs(id)>=BATCH_DISPATCH_MS)return false;
         owner=id;work=BatchWork::Image;workAt=now;return true;
     }
-    bool endImage(){
-        if(work!=BatchWork::Image||!batchBit(owner))return false;
+    bool canEndImage(uint32_t now)const{
+        return running()&&work==BatchWork::Image&&batchBit(owner)&&!elapsed(now,workAt,BATCH_IMAGE_MS)&&!elapsed(now,since,BATCH_LIMIT_MS);
+    }
+    bool endImage(uint32_t now){
+        if(!canEndImage(now))return false;
         reacting&=uint8_t(~batchBit(owner));imaged|=batchBit(owner);release();return true;
     }
     uint8_t nextDrain()const{
