@@ -8,6 +8,7 @@
 #include "CameraSession.h"
 #include "CalibrationStore.h"
 #include "../shared/No2Recipe.h"
+#include "SensorCheck.h"
 #ifndef WQ_ENABLE_CAL_PULSE
 #define WQ_ENABLE_CAL_PULSE 0
 #endif
@@ -124,10 +125,11 @@ void handle(const uint8_t* b,size_t n){
 void setup(){
     outputs.begin();Serial.begin(115200);calibration.begin();bus.begin(9,8);
     SPI.begin(12,13,11,10);
-    if(WQ_ENABLE_PT100){
+    if(WQ_ENABLE_PT100||WQ_SLAVE_SENSOR_CHECK){
         rtdReady=rtd.begin(WQ_PT100_WIRES==3?MAX31865_3WIRE:WQ_PT100_WIRES==4?MAX31865_4WIRE:MAX31865_2WIRE);
         if(rtdReady)rtd.enable50Hz(true);
     }
+    sensorCheckBegin(rtdReady,WQ_PT100_WIRES,WQ_PT100_RREF);
     Serial.println("Slave V2: remote ARM/calibration pulse/volume/capture, local status | stop | inventory | capture ID | cal list");
     inventory(false,true);
 #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
@@ -149,7 +151,9 @@ void loop(){
     uint8_t buf[64];size_t n=bus.receive(buf);if(n)handle(buf,n);
     // MAX31865 library conversion blocks ~75ms. Never sample during active dosing;
     // this avoids delaying OFF timing. Publish invalid if old temperature too stale.
-    if(rtdReady&&!outputs.gate.channel&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
+    if(WQ_SLAVE_SENSOR_CHECK&&!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
+        lastSample=now;sensorCheckRead(rtd,rtdReady,WQ_PT100_RREF);
+    }else if(WQ_ENABLE_PT100&&rtdReady&&!outputs.gate.channel&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
         lastSample=now;float c=rtd.temperature(100.0f,WQ_PT100_RREF);uint8_t fault=rtd.readFault();
         temperature=(!fault&&isfinite(c)&&c>=-10&&c<=60)?uint16_t(int16_t(lroundf(c*100))):INVALID_TEMP;
         if(fault)rtd.clearFault();
