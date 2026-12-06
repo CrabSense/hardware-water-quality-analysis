@@ -90,16 +90,27 @@ public:
         }
         for(unsigned i=0;i<6;++i)peer[i]=uint8_t(remote>>((5-i)*8));
         if(!WiFi.mode(WIFI_STA)){benchConsole.println("ESPNOW ERROR WIFI_STA");return;}
+#if !defined(WQ_PRODUCTION_CANDIDATE)
         WiFi.disconnect(false,false);
+#endif
         uint8_t own[6]{};
         if(!check("local_mac",esp_wifi_get_mac(WIFI_IF_STA,own)))return;
         uint64_t actual=0;for(uint8_t b:own)actual=(actual<<8)|b;
         if(actual!=local){benchConsole.println("ESPNOW ERROR wrong board or role");return;}
-        if(!check("power_save",esp_wifi_set_ps(WIFI_PS_NONE))||!check("channel",esp_wifi_set_channel(channel,WIFI_SECOND_CHAN_NONE)))return;
+        if(!check("power_save",esp_wifi_set_ps(WIFI_PS_NONE)))return;
+#if !defined(WQ_PRODUCTION_CANDIDATE)
+        if(!check("channel",esp_wifi_set_channel(channel,WIFI_SECOND_CHAN_NONE)))return;
+#endif
         inbox=xQueueCreate(8,sizeof(SecureFrame));
         if(!inbox){benchConsole.println("ESPNOW ERROR queue");return;}
         if(!check("init",esp_now_init())||!check("pmk",esp_now_set_pmk(wqkeys::PMK)))return;
-        esp_now_peer_info_t info{};memcpy(info.peer_addr,peer,6);info.channel=channel;info.ifidx=WIFI_IF_STA;
+        esp_now_peer_info_t info{};memcpy(info.peer_addr,peer,6);info.channel=
+#if defined(WQ_PRODUCTION_CANDIDATE)
+        0;
+#else
+        channel;
+#endif
+        info.ifidx=WIFI_IF_STA;
         memcpy(info.lmk,wqkeys::LMK,16);info.encrypt=true;
         if(!check("peer",esp_now_add_peer(&info)))return;
         instance()=this;
