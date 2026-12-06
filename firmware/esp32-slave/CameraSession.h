@@ -6,15 +6,7 @@
 #include "../shared/Jpeg.h"
 #include "../shared/Integration.h"
 
-#ifndef WQ_CAMERA_WIDTH
-#define WQ_CAMERA_WIDTH 320
-#endif
-#ifndef WQ_CAMERA_HEIGHT
-#define WQ_CAMERA_HEIGHT 240
-#endif
-#ifndef WQ_CAMERA_FPS
-#define WQ_CAMERA_FPS 15
-#endif
+#include "../shared/CameraProfile.h"
 namespace wq {
 // Control state belongs only to loop(). The UVC callback owns no GPIO and
 // communicates through a mutex-protected single snapshot.
@@ -52,7 +44,7 @@ class CameraSession {
         a=b=frameBuf=image=nullptr;
     }
     void error(const char* reason,bool safe){
-        Serial.printf("CAM ERROR %lu %s\n",(unsigned long)gate.id,reason);
+        benchConsole.printf("CAM ERROR %lu %s\n",(unsigned long)gate.id,reason);
         if(safe)freeBuffers();
         gate.finish(safe);
     }
@@ -102,8 +94,8 @@ class CameraSession {
             n=snprintf(line,sizeof(line),"CAM DATA %lu %u %s\n",(unsigned long)gate.id,unsigned(pos),payload);
         }else n=snprintf(line,sizeof(line),"CAM END %lu\n",(unsigned long)gate.id);
         if(n<=0||size_t(n)>=sizeof(line)){error("format",true);return;}
-        if(Serial.availableForWrite()<n)return;
-        if(Serial.write(reinterpret_cast<const uint8_t*>(line),size_t(n))!=size_t(n)){error("uart",true);return;}
+        if(benchConsole.availableForWrite()<n)return;
+        if(benchConsole.write(reinterpret_cast<const uint8_t*>(line),size_t(n))!=size_t(n)){error("uart",true);return;}
         if(!headerSent)headerSent=true;
         else if(pos<size)pos+=(size-pos>32?32:size-pos);
         else {freeBuffers();gate.finish(true);}

@@ -10,3 +10,4 @@ __pycache__/
 
 # Pair-specific secrets (never commit, even for bench tests)
 firmware/shared/EspNowKeys.local.h
+firmware/shared/WaterBenchWifi.local.h

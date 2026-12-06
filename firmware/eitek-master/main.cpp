@@ -15,6 +15,15 @@
 #include "../shared/BatchPlan.h"
 #include "DirtyStore.h"
 #include "../shared/GatewayProtocol.h"
+#include "../shared/WifiOnboarding.h"
+
+static_assert(!WQ_ENABLE_OUTPUTS, "EITEK relay outputs are locked");
+
+#ifdef WQ_SOURCE_PUMP_OFF_LEVEL
+static_assert(WQ_SOURCE_PUMP_OFF_LEVEL == LOW || WQ_SOURCE_PUMP_OFF_LEVEL == HIGH,
+              "Set the measured EITEK OUT1 inactive level to LOW or HIGH");
+#endif
+
 #ifndef WQ_ENABLE_CLEAN_SUPERVISED
 #define WQ_ENABLE_CLEAN_SUPERVISED 0
 #endif
@@ -138,10 +147,10 @@ bool dryCli(const char* s){
     if(!strcmp(s,"dry pause")){
         if(dryPaused||!linked||!drySynced||!dryHasLast||dryLastCh<1||dryLastCh>7||
            dryLastMs<5000||elapsed(millis(),dryAckAt,1000)){
-            Serial.println("DRY REJECT pause requires recent long pulse");return true;
+            benchConsole.println("DRY REJECT pause requires recent long pulse");return true;
         }
         dryPaused=true;dryPauseAt=millis();linked=false;drySynced=false;dryHasLast=false;
-        outputs.stop();Serial.println("DRY PAUSE heartbeat_ms=3000");return true;
+        outputs.stop();benchConsole.println("DRY PAUSE heartbeat_ms=3000");return true;
     }
     bool stop=!strcmp(s,"dry stop")||!strcmp(s,"stop");
     bool repeat=!strcmp(s,"dry repeat");
@@ -150,12 +159,12 @@ bool dryCli(const char* s){
     bool pulse=parsePulse(s,"dry pulse",ch,ms);
     if(!stop&&!repeat&&!arm&&!pulse){
         if(strncmp(s,"dry ",4))return false;
-        Serial.println("DRY REJECT syntax: dry stop | dry arm | dry pulse CH MS | dry repeat");return true;
+        benchConsole.println("DRY REJECT syntax: dry stop | dry arm | dry pulse CH MS | dry repeat");return true;
     }
     if(dryPaused||!linked||(!stop&&!drySynced)||(repeat&&!dryHasLast)){
-        Serial.println("DRY REJECT link/sync; use dry stop on healthy link");return true;
+        benchConsole.println("DRY REJECT link/sync; use dry stop on healthy link");return true;
     }
-    if(pulse&&(ch<1||ch>7||!ms||ms>MAX_PULSE_MS)){Serial.println("DRY REJECT range");return true;}
+    if(pulse&&(ch<1||ch>7||!ms||ms>MAX_PULSE_MS)){benchConsole.println("DRY REJECT range");return true;}
     const uint16_t id=repeat?drySeq:uint16_t(drySeq+1);
     const uint16_t c=repeat?dryLastCh:arm?CMD_ARM:stop?0:uint16_t(ch);
     const uint16_t d=repeat?dryLastMs:pulse?uint16_t(ms):0;
@@ -166,12 +175,12 @@ bool dryCli(const char* s){
         drySeq=id;dryLastCh=c;dryLastMs=d;dryHasLast=true;
         if(!repeat)dryAckAt=millis();
         if(stop)drySynced=true;
-        Serial.printf("DRY ACK simulated seq=%u ch=%u ms=%u%s\n",unsigned(id),unsigned(c),unsigned(d),repeat?" repeat":"");
+        benchConsole.printf("DRY ACK simulated seq=%u ch=%u ms=%u%s\n",unsigned(id),unsigned(c),unsigned(d),repeat?" repeat":"");
     }else if(got&&n==5&&res[1]==0x90){
-        Serial.printf("DRY REJECT remote seq=%u\n",unsigned(id));
+        benchConsole.printf("DRY REJECT remote seq=%u\n",unsigned(id));
     }else{
         drySynced=false;dryHasLast=false;
-        Serial.println("DRY TIMEOUT outcome unknown; use dry stop after link recovery");
+        benchConsole.println("DRY TIMEOUT outcome unknown; use dry stop after link recovery");
     }
     return true;
 }
@@ -201,15 +210,15 @@ bool confirmImageLink(){
 // Supervised NO2: one actuator at a time; no unverified hydraulic or optical assumptions.
 void no2Fault(const char* reason){
     outputs.stop();no2.fault(millis());no2Issued=false;
-    stopAll();Serial.printf("NO2 FAULT %s; inspect and recover manually\n",reason);
+    stopAll();benchConsole.printf("NO2 FAULT %s; inspect and recover manually\n",reason);
 }
 void no2MoveLog(){
-    no2Issued=false;Serial.printf("NO2 STEP %s\n",stepName(no2.step));
-    if(batch.running()){Serial.printf("BATCH STEP %s 1 %s; manual confirmation: batch confirm 1\n",batchId,stepName(no2.step));return;}
-    if(no2.step==No2Step::ConfirmSample)Serial.println("Verify isolated vial contains 5 mL; then no2 confirm");
-    if(no2.step==No2Step::Mix1||no2.step==No2Step::Mix2)Serial.println("Mix sample manually; then no2 confirm");
-    if(no2.step==No2Step::Reaction)Serial.println("300 s reaction; ensure independent validated lighting before image");
-    if(no2.step==No2Step::Complete){stopAll();Serial.println("NO2 COMPLETE supervised sequence only; concentration not computed");}
+    no2Issued=false;benchConsole.printf("NO2 STEP %s\n",stepName(no2.step));
+    if(batch.running()){benchConsole.printf("BATCH STEP %s 1 %s; manual confirmation: batch confirm 1\n",batchId,stepName(no2.step));return;}
+    if(no2.step==No2Step::ConfirmSample)benchConsole.println("Verify isolated vial contains 5 mL; then no2 confirm");
+    if(no2.step==No2Step::Mix1||no2.step==No2Step::Mix2)benchConsole.println("Mix sample manually; then no2 confirm");
+    if(no2.step==No2Step::Reaction)benchConsole.println("300 s reaction; ensure independent validated lighting before image");
+    if(no2.step==No2Step::Complete){stopAll();benchConsole.println("NO2 COMPLETE supervised sequence only; concentration not computed");}
 }
 bool no2RemoteIdle(){
     return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
@@ -262,8 +271,8 @@ void no2Tick(){
         if(!no2Issued){
             if(!no2RemoteIdle()||outputs.gate.armed||!command(CMD_CAPTURE,0)){no2Fault("capture_rejected");return;}
             imageId=seq?seq:65536u;no2Issued=true;remoteState=STATE_CAMERA_BUSY;
-            if(batch.running())Serial.printf("BATCH IMAGE {\"batch_id\":\"%s\",\"analyte\":\"NO2\",\"capture_id\":%lu,\"session_id\":\"%s-1\"}\n",batchId,(unsigned long)imageId,batchId);
-            Serial.printf("NO2 IMAGE %lu; verify decoded JPEG on slave UART, then no2 image %lu\n",(unsigned long)imageId,(unsigned long)imageId);
+            if(batch.running())benchConsole.printf("BATCH IMAGE {\"batch_id\":\"%s\",\"analyte\":\"NO2\",\"capture_id\":%lu,\"session_id\":\"%s-1\"}\n",batchId,(unsigned long)imageId,batchId);
+            benchConsole.printf("NO2 IMAGE %lu; verify decoded JPEG on slave UART, then no2 image %lu\n",(unsigned long)imageId,(unsigned long)imageId);
         }else if(linked&&remoteState==STATE_CAMERA_FAULT){no2Fault("camera_fault");}
         // USB init/teardown may temporarily prevent polling. No load is armed;
         // image confirmation requires a fresh link and disarmed remote state.
@@ -274,30 +283,30 @@ void no2Tick(){
 bool no2Cli(const char* s){
     uint32_t v[6]={};
     if(!strcmp(s,"no2 status")){
-        Serial.printf("NO2 %s profile=%u image_id=%lu\n",stepName(no2.step),unsigned(no2Profile.valid()),(unsigned long)imageId);return true;
+        benchConsole.printf("NO2 %s profile=%u image_id=%lu\n",stepName(no2.step),unsigned(no2Profile.valid()),(unsigned long)imageId);return true;
     }
     if(!strcmp(s,"no2 reset")){
-        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.active()||outputs.gate.armed||!no2RemoteIdle())Serial.println("REJECT busy_or_link");
-        else{no2.reset(millis());no2Profile=No2Profile{};imageId=0;Serial.println("NO2 RESET; inspect and clean before configuring again");}return true;
+        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.active()||outputs.gate.armed||!no2RemoteIdle())benchConsole.println("REJECT busy_or_link");
+        else{no2.reset(millis());no2Profile=No2Profile{};imageId=0;benchConsole.println("NO2 RESET; inspect and clean before configuring again");}return true;
     }
     if(parseNumbers(s,"no2 profile",v,6)){
-        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||outputs.gate.armed||!no2RemoteIdle()){Serial.println("REJECT busy_or_link");return true;}
+        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||outputs.gate.armed||!no2RemoteIdle()){benchConsole.println("REJECT busy_or_link");return true;}
         No2Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.r1Ul=v[2];p.r2Ul=v[3];p.drainMs=v[4];p.totalDrainMs=v[5];
-        if(!p.valid()){no2Profile=No2Profile{};Serial.println("REJECT profile");}
-        else{no2Profile=p;gwAccepted=true;Serial.println("NO2 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
+        if(!p.valid()){no2Profile=No2Profile{};benchConsole.println("REJECT profile");}
+        else{no2Profile=p;gwAccepted=true;benchConsole.println("NO2 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
         return true;
     }
     if(!strcmp(s,"no2 start")){
-        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||!dirtyStore.clean()||!no2Preflight()||!dirtyStore.mark(1)||!no2.start(no2Profile,millis())){Serial.println("REJECT NO2 disabled/profile/calibration/interlock");return true;}
+        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||!dirtyStore.clean()||!no2Preflight()||!dirtyStore.mark(1)||!no2.start(no2Profile,millis())){benchConsole.println("REJECT NO2 disabled/profile/calibration/interlock");return true;}
         imageId=0;no2MoveLog();return true;
     }
     if(!strcmp(s,"no2 confirm")){
-        if(!no2RemoteIdle()||outputs.gate.armed||!no2.confirm(millis()))Serial.println("REJECT confirmation");
+        if(!no2RemoteIdle()||outputs.gate.armed||!no2.confirm(millis()))benchConsole.println("REJECT confirmation");
         else no2MoveLog();
         return true;
     }
     if(parseNumbers(s,"no2 image",v,1)){
-        if(!no2Issued||v[0]!=imageId||!no2RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!no2.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
+        if(!no2Issued||v[0]!=imageId||!no2RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!no2.imageConfirmed(millis()))benchConsole.println("REJECT image confirmation");
         else no2MoveLog();
         return true;
     }
@@ -307,17 +316,17 @@ bool no2Cli(const char* s){
 // Supervised NO3: one actuator at a time; no unverified hydraulic or optical assumptions.
 void no3Fault(const char* reason){
     outputs.stop();no3.fault(millis());no3Issued=false;
-    stopAll();Serial.printf("NO3 FAULT %s; inspect and recover manually\n",reason);
+    stopAll();benchConsole.printf("NO3 FAULT %s; inspect and recover manually\n",reason);
 }
 void no3MoveLog(){
-    no3Issued=false;Serial.printf("NO3 STEP %s\n",stepName(no3.step));
-    if(batch.running()){Serial.printf("BATCH STEP %s 2 %s; manual confirmation: batch confirm 2\n",batchId,stepName(no3.step));return;}
-    if(no3.step==No3Step::ConfirmSample)Serial.println("Verify isolated vial contains 5 mL; then no3 confirm");
-    if(no3.step==No3Step::Mix1||no3.step==No3Step::Mix2||no3.step==No3Step::Mix3)Serial.println("Mix sample manually; then no3 confirm");
-    if(no3.step==No3Step::PowderAdd)Serial.println("Add 1/3 supplied scoop of powder manually; then no3 confirm to start mixing timer");
-    if(no3.step==No3Step::PowderMix)Serial.println("Shake manually for 10 seconds; then no3 confirm");
-    if(no3.step==No3Step::Reaction)Serial.println("120 s reaction; ensure independent validated lighting before image");
-    if(no3.step==No3Step::Complete){stopAll();Serial.println("NO3 COMPLETE supervised sequence only; concentration not computed");}
+    no3Issued=false;benchConsole.printf("NO3 STEP %s\n",stepName(no3.step));
+    if(batch.running()){benchConsole.printf("BATCH STEP %s 2 %s; manual confirmation: batch confirm 2\n",batchId,stepName(no3.step));return;}
+    if(no3.step==No3Step::ConfirmSample)benchConsole.println("Verify isolated vial contains 5 mL; then no3 confirm");
+    if(no3.step==No3Step::Mix1||no3.step==No3Step::Mix2||no3.step==No3Step::Mix3)benchConsole.println("Mix sample manually; then no3 confirm");
+    if(no3.step==No3Step::PowderAdd)benchConsole.println("Add 1/3 supplied scoop of powder manually; then no3 confirm to start mixing timer");
+    if(no3.step==No3Step::PowderMix)benchConsole.println("Shake manually for 10 seconds; then no3 confirm");
+    if(no3.step==No3Step::Reaction)benchConsole.println("120 s reaction; ensure independent validated lighting before image");
+    if(no3.step==No3Step::Complete){stopAll();benchConsole.println("NO3 COMPLETE supervised sequence only; concentration not computed");}
 }
 bool no3RemoteIdle(){
     return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
@@ -371,8 +380,8 @@ void no3Tick(){
         if(!no3Issued){
             if(!no3RemoteIdle()||outputs.gate.armed||!command(CMD_CAPTURE,0)){no3Fault("capture_rejected");return;}
             no3ImageId=seq?seq:65536u;no3Issued=true;remoteState=STATE_CAMERA_BUSY;
-            if(batch.running())Serial.printf("BATCH IMAGE {\"batch_id\":\"%s\",\"analyte\":\"NO3\",\"capture_id\":%lu,\"session_id\":\"%s-2\"}\n",batchId,(unsigned long)no3ImageId,batchId);
-            Serial.printf("NO3 IMAGE %lu; verify decoded JPEG on slave UART, then no3 image %lu\n",(unsigned long)no3ImageId,(unsigned long)no3ImageId);
+            if(batch.running())benchConsole.printf("BATCH IMAGE {\"batch_id\":\"%s\",\"analyte\":\"NO3\",\"capture_id\":%lu,\"session_id\":\"%s-2\"}\n",batchId,(unsigned long)no3ImageId,batchId);
+            benchConsole.printf("NO3 IMAGE %lu; verify decoded JPEG on slave UART, then no3 image %lu\n",(unsigned long)no3ImageId,(unsigned long)no3ImageId);
         }else if(linked&&remoteState==STATE_CAMERA_FAULT){no3Fault("camera_fault");}
         // USB init/teardown may temporarily prevent polling. No load is armed;
         // image confirmation requires a fresh link and disarmed remote state.
@@ -383,30 +392,30 @@ void no3Tick(){
 bool no3Cli(const char* s){
     uint32_t v[7]={};
     if(!strcmp(s,"no3 status")){
-        Serial.printf("NO3 %s profile=%u image_id=%lu\n",stepName(no3.step),unsigned(no3Profile.valid()),(unsigned long)no3ImageId);return true;
+        benchConsole.printf("NO3 %s profile=%u image_id=%lu\n",stepName(no3.step),unsigned(no3Profile.valid()),(unsigned long)no3ImageId);return true;
     }
     if(!strcmp(s,"no3 reset")){
-        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.active()||outputs.gate.armed||!no3RemoteIdle())Serial.println("REJECT busy_or_link");
-        else{no3.reset(millis());no3Profile=No3Profile{};no3ImageId=0;Serial.println("NO3 RESET; inspect and clean before configuring again");}return true;
+        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.active()||outputs.gate.armed||!no3RemoteIdle())benchConsole.println("REJECT busy_or_link");
+        else{no3.reset(millis());no3Profile=No3Profile{};no3ImageId=0;benchConsole.println("NO3 RESET; inspect and clean before configuring again");}return true;
     }
     if(parseNumbers(s,"no3 profile",v,7)){
-        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||outputs.gate.armed||!no3RemoteIdle()){Serial.println("REJECT busy_or_link");return true;}
+        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||outputs.gate.armed||!no3RemoteIdle()){benchConsole.println("REJECT busy_or_link");return true;}
         No3Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.r1Ul=v[2];p.r2Ul=v[3];p.r3Ul=v[4];p.drainMs=v[5];p.totalDrainMs=v[6];
-        if(!p.valid()){no3Profile=No3Profile{};Serial.println("REJECT profile");}
-        else{no3Profile=p;gwAccepted=true;Serial.println("NO3 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
+        if(!p.valid()){no3Profile=No3Profile{};benchConsole.println("REJECT profile");}
+        else{no3Profile=p;gwAccepted=true;benchConsole.println("NO3 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
         return true;
     }
     if(!strcmp(s,"no3 start")){
-        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||!dirtyStore.clean()||!no3Preflight()||!dirtyStore.mark(2)||!no3.start(no3Profile,millis())){Serial.println("REJECT NO3 disabled/profile/calibration/interlock");return true;}
+        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||!dirtyStore.clean()||!no3Preflight()||!dirtyStore.mark(2)||!no3.start(no3Profile,millis())){benchConsole.println("REJECT NO3 disabled/profile/calibration/interlock");return true;}
         no3ImageId=0;no3MoveLog();return true;
     }
     if(!strcmp(s,"no3 confirm")){
-        if(!no3RemoteIdle()||outputs.gate.armed||!no3.confirm(millis()))Serial.println("REJECT confirmation");
+        if(!no3RemoteIdle()||outputs.gate.armed||!no3.confirm(millis()))benchConsole.println("REJECT confirmation");
         else no3MoveLog();
         return true;
     }
     if(parseNumbers(s,"no3 image",v,1)){
-        if(!no3Issued||v[0]!=no3ImageId||!no3RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!no3.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
+        if(!no3Issued||v[0]!=no3ImageId||!no3RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!no3.imageConfirmed(millis()))benchConsole.println("REJECT image confirmation");
         else no3MoveLog();
         return true;
     }
@@ -432,12 +441,12 @@ float nh3ReadPh(){
 void nh3EmitEvidence(){
     if(!nh3Evidence.recorded)return;
     const auto& e=nh3Evidence;
-    Serial.printf("NH3 SAMPLE {\"session_id\":\"%s\",\"sample_uptime_ms\":%lu,\"ph_observed_uptime_ms\":%lu,\"ph\":",
+    benchConsole.printf("NH3 SAMPLE {\"session_id\":\"%s\",\"sample_uptime_ms\":%lu,\"ph_observed_uptime_ms\":%lu,\"ph\":",
         nh3SessionId,(unsigned long)e.sampleMs,(unsigned long)e.phObservedMs);
-    if(e.phValid)Serial.printf("%.3f",e.ph);else Serial.print("null");
-    Serial.printf(",\"temperature_observed_uptime_ms\":%lu,\"temperature_c\":",(unsigned long)e.tempObservedMs);
-    if(e.tempValid)Serial.printf("%.2f",e.tempCenti/100.0f);else Serial.print("null");
-    Serial.printf(",\"temperature_register_max_age_ms\":%lu,\"sensor_vial_alignment_verified\":false,\"clock\":\"boot_uptime\",\"salinity_ppt\":null}\n",(unsigned long)TEMP_REGISTER_MAX_AGE_MS);
+    if(e.phValid)benchConsole.printf("%.3f",e.ph);else benchConsole.print("null");
+    benchConsole.printf(",\"temperature_observed_uptime_ms\":%lu,\"temperature_c\":",(unsigned long)e.tempObservedMs);
+    if(e.tempValid)benchConsole.printf("%.2f",e.tempCenti/100.0f);else benchConsole.print("null");
+    benchConsole.printf(",\"temperature_register_max_age_ms\":%lu,\"sensor_vial_alignment_verified\":false,\"clock\":\"boot_uptime\",\"salinity_ppt\":null}\n",(unsigned long)TEMP_REGISTER_MAX_AGE_MS);
 }
 bool nh3Snapshot(uint32_t sampleAt){
     // Called only after disarming local outputs and before any reagent command.
@@ -452,15 +461,15 @@ bool nh3Snapshot(uint32_t sampleAt){
 // Supervised NH3: one actuator at a time; no unverified hydraulic or optical assumptions.
 void nh3Fault(const char* reason){
     outputs.stop();nh3.fault(millis());nh3Issued=false;
-    stopAll();Serial.printf("NH3 FAULT %s; inspect and recover manually\n",reason);
+    stopAll();benchConsole.printf("NH3 FAULT %s; inspect and recover manually\n",reason);
 }
 void nh3MoveLog(){
-    nh3Issued=false;Serial.printf("NH3 STEP %s\n",stepName(nh3.step));
-    if(batch.running()){Serial.printf("BATCH STEP %s 3 %s; manual confirmation: batch confirm 3\n",batchId,stepName(nh3.step));return;}
-    if(nh3.step==Nh3Step::ConfirmSample)Serial.println("Verify isolated vial contains 5 mL; then nh3 confirm");
-    if(nh3.step==Nh3Step::Mix1||nh3.step==Nh3Step::Mix2)Serial.println("Mix sample manually; then nh3 confirm");
-    if(nh3.step==Nh3Step::Reaction)Serial.println("600 s reaction; ensure independent validated lighting before image");
-    if(nh3.step==Nh3Step::Complete){stopAll();Serial.println("NH3 COMPLETE supervised sequence only; concentration not computed");}
+    nh3Issued=false;benchConsole.printf("NH3 STEP %s\n",stepName(nh3.step));
+    if(batch.running()){benchConsole.printf("BATCH STEP %s 3 %s; manual confirmation: batch confirm 3\n",batchId,stepName(nh3.step));return;}
+    if(nh3.step==Nh3Step::ConfirmSample)benchConsole.println("Verify isolated vial contains 5 mL; then nh3 confirm");
+    if(nh3.step==Nh3Step::Mix1||nh3.step==Nh3Step::Mix2)benchConsole.println("Mix sample manually; then nh3 confirm");
+    if(nh3.step==Nh3Step::Reaction)benchConsole.println("600 s reaction; ensure independent validated lighting before image");
+    if(nh3.step==Nh3Step::Complete){stopAll();benchConsole.println("NH3 COMPLETE supervised sequence only; concentration not computed");}
 }
 bool nh3RemoteIdle(){
     return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
@@ -515,9 +524,9 @@ void nh3Tick(){
         if(!nh3Issued){
             if(!nh3RemoteIdle()||outputs.gate.armed||!command(CMD_CAPTURE,0)){nh3Fault("capture_rejected");return;}
             nh3ImageId=seq?seq:65536u;nh3Issued=true;remoteState=STATE_CAMERA_BUSY;
-            if(batch.running())Serial.printf("BATCH IMAGE {\"batch_id\":\"%s\",\"analyte\":\"NH3\",\"capture_id\":%lu,\"session_id\":\"%s\"}\n",batchId,(unsigned long)nh3ImageId,nh3SessionId);
-            Serial.printf("NH3 IMAGE %lu; verify decoded JPEG on slave UART, then nh3 image %lu\n",(unsigned long)nh3ImageId,(unsigned long)nh3ImageId);
-            Serial.printf("NH3 IMAGE_LINK {\"session_id\":\"%s\",\"capture_id\":%lu,\"requested_uptime_ms\":%lu,\"reaction_finished_uptime_ms\":%lu}\n",
+            if(batch.running())benchConsole.printf("BATCH IMAGE {\"batch_id\":\"%s\",\"analyte\":\"NH3\",\"capture_id\":%lu,\"session_id\":\"%s\"}\n",batchId,(unsigned long)nh3ImageId,nh3SessionId);
+            benchConsole.printf("NH3 IMAGE %lu; verify decoded JPEG on slave UART, then nh3 image %lu\n",(unsigned long)nh3ImageId,(unsigned long)nh3ImageId);
+            benchConsole.printf("NH3 IMAGE_LINK {\"session_id\":\"%s\",\"capture_id\":%lu,\"requested_uptime_ms\":%lu,\"reaction_finished_uptime_ms\":%lu}\n",
                 nh3SessionId,(unsigned long)nh3ImageId,(unsigned long)millis(),(unsigned long)nh3.since);
         }else if(linked&&remoteState==STATE_CAMERA_FAULT){nh3Fault("camera_fault");}
         // USB init/teardown may temporarily prevent polling. No load is armed;
@@ -529,33 +538,33 @@ void nh3Tick(){
 bool nh3Cli(const char* s){
     uint32_t v[6]={};
     if(!strcmp(s,"nh3 evidence")){
-        if(outputs.gate.channel||remoteChannel||!nh3Evidence.recorded)Serial.println("REJECT evidence_not_available_or_busy");else nh3EmitEvidence();return true;
+        if(outputs.gate.channel||remoteChannel||!nh3Evidence.recorded)benchConsole.println("REJECT evidence_not_available_or_busy");else nh3EmitEvidence();return true;
     }
     if(!strcmp(s,"nh3 status")){
-        Serial.printf("NH3 %s profile=%u image_id=%lu\n",stepName(nh3.step),unsigned(nh3Profile.valid()),(unsigned long)nh3ImageId);return true;
+        benchConsole.printf("NH3 %s profile=%u image_id=%lu\n",stepName(nh3.step),unsigned(nh3Profile.valid()),(unsigned long)nh3ImageId);return true;
     }
     if(!strcmp(s,"nh3 reset")){
-        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.active()||outputs.gate.armed||!nh3RemoteIdle())Serial.println("REJECT busy_or_link");
-        else{nh3.reset(millis());nh3Profile=Nh3Profile{};nh3ImageId=0;nh3Evidence=SampleEvidence{};nh3SessionId[0]=0;Serial.println("NH3 RESET; inspect and clean before configuring again");}return true;
+        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.active()||outputs.gate.armed||!nh3RemoteIdle())benchConsole.println("REJECT busy_or_link");
+        else{nh3.reset(millis());nh3Profile=Nh3Profile{};nh3ImageId=0;nh3Evidence=SampleEvidence{};nh3SessionId[0]=0;benchConsole.println("NH3 RESET; inspect and clean before configuring again");}return true;
     }
     if(parseNumbers(s,"nh3 profile",v,6)){
-        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||outputs.gate.armed||!nh3RemoteIdle()){Serial.println("REJECT busy_or_link");return true;}
+        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||outputs.gate.armed||!nh3RemoteIdle()){benchConsole.println("REJECT busy_or_link");return true;}
         Nh3Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.r1Ul=v[2];p.r2Ul=v[3];p.drainMs=v[4];p.totalDrainMs=v[5];
-        if(!p.valid()){nh3Profile=Nh3Profile{};Serial.println("REJECT profile");}
-        else{nh3Profile=p;gwAccepted=true;Serial.println("NH3 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
+        if(!p.valid()){nh3Profile=Nh3Profile{};benchConsole.println("REJECT profile");}
+        else{nh3Profile=p;gwAccepted=true;benchConsole.println("NH3 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
         return true;
     }
     if(!strcmp(s,"nh3 start")){
-        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||!dirtyStore.clean()||!nh3Preflight()||!dirtyStore.mark(4)||!nh3.start(nh3Profile,millis())){Serial.println("REJECT NH3 disabled/profile/calibration/interlock");return true;}
+        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||!dirtyStore.clean()||!nh3Preflight()||!dirtyStore.mark(4)||!nh3.start(nh3Profile,millis())){benchConsole.println("REJECT NH3 disabled/profile/calibration/interlock");return true;}
         nh3ImageId=0;nh3NewSession();nh3MoveLog();return true;
     }
     if(!strcmp(s,"nh3 confirm")){
-        if(!nh3RemoteIdle()||outputs.gate.armed||!nh3.confirm(millis()))Serial.println("REJECT confirmation");
+        if(!nh3RemoteIdle()||outputs.gate.armed||!nh3.confirm(millis()))benchConsole.println("REJECT confirmation");
         else nh3MoveLog();
         return true;
     }
     if(parseNumbers(s,"nh3 image",v,1)){
-        if(!nh3Issued||v[0]!=nh3ImageId||!nh3RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!nh3.imageConfirmed(millis()))Serial.println("REJECT image confirmation");
+        if(!nh3Issued||v[0]!=nh3ImageId||!nh3RemoteIdle()||outputs.gate.armed||!confirmImageLink()||!nh3.imageConfirmed(millis()))benchConsole.println("REJECT image confirmation");
         else nh3MoveLog();
         return true;
     }
@@ -574,7 +583,7 @@ uint32_t batchCaptureId(uint8_t id){return id==1?imageId:id==2?no3ImageId:nh3Ima
 void batchRunTick(uint8_t id){if(id==1)no2Tick();else if(id==2)no3Tick();else if(id==3)nh3Tick();}
 bool batchIdleRemote(){return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteState==0&&!remoteChannel&&!outputs.gate.armed;}
 void batchStatus(){
-    Serial.printf("BATCH STATUS {\"batch_id\":\"%s\",\"state\":%u,\"mask\":%u,\"work\":%u,\"owner\":%u,\"started\":%u,\"reacting\":%u,\"imaged\":%u,\"drained\":%u,\"no2\":\"%s\",\"no3\":\"%s\",\"nh3\":\"%s\"}\n",
+    benchConsole.printf("BATCH STATUS {\"batch_id\":\"%s\",\"state\":%u,\"mask\":%u,\"work\":%u,\"owner\":%u,\"started\":%u,\"reacting\":%u,\"imaged\":%u,\"drained\":%u,\"no2\":\"%s\",\"no3\":\"%s\",\"nh3\":\"%s\"}\n",
         batchId,unsigned(batch.state),unsigned(batch.mask),unsigned(batch.work),unsigned(batch.owner),unsigned(batch.started),unsigned(batch.reacting),unsigned(batch.imaged),unsigned(batch.drained),batchStep(1),batchStep(2),batchStep(3));
 }
 void batchFault(const char* why){
@@ -584,7 +593,7 @@ void batchFault(const char* why){
     if(no3.active())no3.fault(now);
     if(nh3.active())nh3.fault(now);
     no2Issued=no3Issued=nh3Issued=false;
-    stopAll();Serial.printf("BATCH FAULT %s %s; no automatic retry or drain\n",batchId,why);batchStatus();
+    stopAll();benchConsole.printf("BATCH FAULT %s %s; no automatic retry or drain\n",batchId,why);batchStatus();
 }
 bool batchStart(uint32_t mask,bool scheduled){
     if(!(WQ_ENABLE_BATCH_SUPERVISED||WQ_FLOW_SIMULATED)||mask<1||mask>7||(scheduled&&mask!=7)||batch.held()
@@ -602,7 +611,7 @@ bool batchStart(uint32_t mask,bool scheduled){
     if(!dirtyStore.mark(uint8_t(mask))||!batch.start(uint8_t(mask),scheduled,millis()))return false;
     snprintf(batchId,sizeof(batchId),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
     batchTotalMs=total;batchTotalIssued=false;routePrompt=0;batchOptical=false;
-    Serial.printf("BATCH START %s mode=%s mask=%lu\n",batchId,scheduled?"scheduled":"manual",(unsigned long)mask);batchStatus();return true;
+    benchConsole.printf("BATCH START %s mode=%s mask=%lu\n",batchId,scheduled?"scheduled":"manual",(unsigned long)mask);batchStatus();return true;
 }
 bool batchBeginPrep(uint8_t id){
     if(elapsed(millis(),batch.since,BATCH_LIMIT_MS)||routePrompt!=id||elapsed(millis(),routeAt,120000)||!batchIdleRemote()||!batch.beginPrep(id,millis()))return false;
@@ -611,9 +620,9 @@ bool batchBeginPrep(uint8_t id){
     else if(id==2){ok=no3.start(no3Profile,now);no3ImageId=0;no3MoveLog();}
     else if(id==3){ok=nh3.start(nh3Profile,now);nh3ImageId=0;nh3NewSession();nh3MoveLog();}
     if(!ok){batchFault("recipe_start");return false;}
-    Serial.printf("BATCH SESSION {\"batch_id\":\"%s\",\"analyte\":\"%s\",\"session_id\":\"",batchId,batchName(id));
-    if(id==3)Serial.print(nh3SessionId);else Serial.printf("%s-%u",batchId,unsigned(id));
-    Serial.println("\"}");return true;
+    benchConsole.printf("BATCH SESSION {\"batch_id\":\"%s\",\"analyte\":\"%s\",\"session_id\":\"",batchId,batchName(id));
+    if(id==3)benchConsole.print(nh3SessionId);else benchConsole.printf("%s-%u",batchId,unsigned(id));
+    benchConsole.println("\"}");return true;
 }
 bool batchConfirm(uint8_t id){
     if(batch.work!=BatchWork::Prep||batch.owner!=id||!batchIdleRemote())return false;
@@ -625,7 +634,7 @@ bool batchConfirm(uint8_t id){
     if(id==1)no2MoveLog();else if(id==2)no3MoveLog();else nh3MoveLog();
     if(batchReaction(id)){
         if(!batch.endPrep(now)){batchFault("reaction_deadline_conflict");return false;}
-        Serial.printf("BATCH REACTION %s %u start=%lu duration=%lu\n",batchId,unsigned(id),(unsigned long)now,(unsigned long)batchReactionMs(id));batchStatus();
+        benchConsole.printf("BATCH REACTION %s %u start=%lu duration=%lu\n",batchId,unsigned(id),(unsigned long)now,(unsigned long)batchReactionMs(id));batchStatus();
     }
     return true;
 }
@@ -682,7 +691,7 @@ void batchTick(){
             batchTotalAt=now;batchTotalIssued=true;
         }else if(!outputs.gate.channel){
             if(!outputs.gate.armed||!elapsed(now,batchTotalAt,batchTotalMs)){batchFault("total_interrupted");return;}
-            outputs.stop();batch.finish();Serial.printf("BATCH COMPLETE %s; clean before reset\n",batchId);batchStatus();
+            outputs.stop();batch.finish();benchConsole.printf("BATCH COMPLETE %s; clean before reset\n",batchId);batchStatus();
         }
         return;
     }
@@ -694,7 +703,7 @@ void batchTick(){
         bool ok=due==1?no2.advanceReaction(now):due==2?no3.advanceReaction(now):nh3.advanceReaction(now);
         if(!ok){batchFault("reaction_state");return;}
         if(due==1)no2MoveLog();else if(due==2)no3MoveLog();else nh3MoveLog();
-        Serial.printf("BATCH OPTICAL %s %u; position camera and confirm batch optical %u\n",batchId,unsigned(due),unsigned(due));return;
+        benchConsole.printf("BATCH OPTICAL %s %u; position camera and confirm batch optical %u\n",batchId,unsigned(due),unsigned(due));return;
     }
     if(batch.imaged==batch.mask){
         const uint8_t drain=batch.nextDrain();
@@ -704,7 +713,7 @@ void batchTick(){
     }
     const uint8_t next=batch.nextPrep();
     if(next&&batch.canPrep(next,now)){
-        if(routePrompt!=next){routePrompt=next;routeAt=now;Serial.printf("BATCH ROUTE %s %u; isolate feed and confirm batch route %u\n",batchId,unsigned(next),unsigned(next));}
+        if(routePrompt!=next){routePrompt=next;routeAt=now;benchConsole.printf("BATCH ROUTE %s %u; isolate feed and confirm batch route %u\n",batchId,unsigned(next),unsigned(next));}
         else if(elapsed(now,routeAt,120000)){batchFault("route_timeout");}
     }else routePrompt=0;
 }
@@ -712,57 +721,57 @@ bool batchCli(const char* cmd){
     uint32_t args[2]={};
     if(!strcmp(cmd,"batch status")){batchStatus();return true;}
     if(!strcmp(cmd,"batch start scheduled")){
-        gwAccepted=batchStart(7,true);Serial.println(gwAccepted?"BATCH ACCEPTED supervised scheduled request":"REJECT batch preflight");return true;
+        gwAccepted=batchStart(7,true);benchConsole.println(gwAccepted?"BATCH ACCEPTED supervised scheduled request":"REJECT batch preflight");return true;
     }
     if(parseNumbers(cmd,"batch start manual",args,1)){
-        gwAccepted=batchStart(args[0],false);Serial.println(gwAccepted?"BATCH ACCEPTED supervised manual request":"REJECT batch preflight");return true;
+        gwAccepted=batchStart(args[0],false);benchConsole.println(gwAccepted?"BATCH ACCEPTED supervised manual request":"REJECT batch preflight");return true;
     }
     if(!strcmp(cmd,"batch reset")){
-        if(!batch.held()||batch.running()||!batchIdleRemote()){Serial.println("REJECT batch reset");return true;}
+        if(!batch.held()||batch.running()||!batchIdleRemote()){benchConsole.println("REJECT batch reset");return true;}
         no2.reset(millis());no3.reset(millis());nh3.reset(millis());
         no2Profile=No2Profile{};no3Profile=No3Profile{};nh3Profile=Nh3Profile{};
         nh3Evidence=SampleEvidence{};nh3SessionId[0]=0;imageId=no3ImageId=nh3ImageId=0;
-        batch.reset();batchId[0]=0;routePrompt=0;gwAccepted=true;Serial.println("BATCH RESET; operator confirms physical recovery and cleaning");return true;
+        batch.reset();batchId[0]=0;routePrompt=0;gwAccepted=true;benchConsole.println("BATCH RESET; operator confirms physical recovery and cleaning");return true;
     }
     if(!batch.held())return false;
     if(!strcmp(cmd,"stop")||!strcmp(cmd,"batch stop")){
         if(batch.running())batchFault("operator_stop");else stopAll();return true;
     }
     if(parseNumbers(cmd,"batch route",args,1)){
-        gwAccepted=args[0]>=1&&args[0]<=3&&batchBeginPrep(uint8_t(args[0]));Serial.println(gwAccepted?"BATCH ROUTE ACCEPTED":"REJECT route");return true;
+        gwAccepted=args[0]>=1&&args[0]<=3&&batchBeginPrep(uint8_t(args[0]));benchConsole.println(gwAccepted?"BATCH ROUTE ACCEPTED":"REJECT route");return true;
     }
     if(parseNumbers(cmd,"batch confirm",args,1)){
-        gwAccepted=args[0]>=1&&args[0]<=3&&batchConfirm(uint8_t(args[0]));Serial.println(gwAccepted?"BATCH CONFIRMED":"REJECT confirmation");return true;
+        gwAccepted=args[0]>=1&&args[0]<=3&&batchConfirm(uint8_t(args[0]));benchConsole.println(gwAccepted?"BATCH CONFIRMED":"REJECT confirmation");return true;
     }
     if(parseNumbers(cmd,"batch optical",args,1)){
         if(args[0]==batch.owner&&!batchOptical&&batchIdleRemote()&&batch.dispatchAllowed(millis())){
-            batchOptical=true;gwAccepted=true;Serial.println("BATCH OPTICAL ACCEPTED");
-        }else Serial.println("REJECT optical");
+            batchOptical=true;gwAccepted=true;benchConsole.println("BATCH OPTICAL ACCEPTED");
+        }else benchConsole.println("REJECT optical");
         return true;
     }
     if(parseNumbers(cmd,"batch image",args,2)){
-        gwAccepted=args[0]>=1&&args[0]<=3&&batchConfirmImage(uint8_t(args[0]),args[1]);Serial.println(gwAccepted?"BATCH IMAGE CONFIRMED":"REJECT image");return true;
+        gwAccepted=args[0]>=1&&args[0]<=3&&batchConfirmImage(uint8_t(args[0]),args[1]);benchConsole.println(gwAccepted?"BATCH IMAGE CONFIRMED":"REJECT image");return true;
     }
     if(!strcmp(cmd,"nh3 evidence")&&!outputs.gate.armed&&!remoteChannel){nh3EmitEvidence();return true;}
-    Serial.println("REJECT batch owns controls; use batch status/route/confirm/optical/image/stop/reset");return true;
+    benchConsole.println("REJECT batch owns controls; use batch status/route/confirm/optical/image/stop/reset");return true;
 }
 
 
 bool cleanIdleRemote(){return batchIdleRemote();}
 bool assayRunning(){return batch.running()||no2.active()||no3.active()||nh3.active();}
 void cleanStatus(){
-    Serial.printf("CLEAN STATUS {\"step\":\"%s\",\"dirty_mask\":%u,\"selected_mask\":%u,\"verified_mask\":%u,\"vial\":%u,\"cycle\":%u,\"storage_ok\":%s,\"ready_for_assay\":%s}\n",
+    benchConsole.printf("CLEAN STATUS {\"step\":\"%s\",\"dirty_mask\":%u,\"selected_mask\":%u,\"verified_mask\":%u,\"vial\":%u,\"cycle\":%u,\"storage_ok\":%s,\"ready_for_assay\":%s}\n",
         cleanStepName(cleaning.step),unsigned(dirtyStore.mask()),unsigned(cleaning.mask),unsigned(cleaning.verified),unsigned(cleaning.owner),unsigned(cleaning.cycle),
         dirtyStore.healthy()?"true":"false",(dirtyStore.clean()&&!cleaning.active()&&cleaning.step!=CleanStep::Fault&&!assayRunning()&&!batch.held()&&!assayBlocked(AssayId::None,no2,no3,nh3)&&cleanIdleRemote())?"true":"false");
 }
 void cleanMoveLog(){
     cleanIssued=false;cleanStatus();
-    if(cleaning.step==CleanStep::Route)Serial.printf("CLEAN ROUTE %u; confirm clean water, isolated feed, open waste path: clean route %u\n",unsigned(cleaning.owner),unsigned(cleaning.owner));
-    if(cleaning.step==CleanStep::Verify)Serial.printf("CLEAN VERIFY %u; inspect empty vial and verify rinse procedure, then clean verify %u\n",unsigned(cleaning.owner),unsigned(cleaning.owner));
+    if(cleaning.step==CleanStep::Route)benchConsole.printf("CLEAN ROUTE %u; confirm clean water, isolated feed, open waste path: clean route %u\n",unsigned(cleaning.owner),unsigned(cleaning.owner));
+    if(cleaning.step==CleanStep::Verify)benchConsole.printf("CLEAN VERIFY %u; inspect empty vial and verify rinse procedure, then clean verify %u\n",unsigned(cleaning.owner),unsigned(cleaning.owner));
 }
 void cleanFault(const char* reason){
     outputs.stop();cleaning.fault(millis());cleanIssued=false;stopAll();
-    Serial.printf("CLEAN FAULT %s; dirty mask retained; inspect manually before clean reset\n",reason);cleanStatus();
+    benchConsole.printf("CLEAN FAULT %s; dirty mask retained; inspect manually before clean reset\n",reason);cleanStatus();
 }
 void cleanTick(){
     if(!cleaning.active())return;
@@ -791,55 +800,55 @@ bool cleanCli(const char* cmd){
     uint32_t v[7]={};
     if(!strcmp(cmd,"clean status")){cleanStatus();return true;}
     if(!strcmp(cmd,"clean reset")){
-        if(assayRunning()||cleaning.active()||!cleanIdleRemote()){Serial.println("REJECT clean reset");return true;}
+        if(assayRunning()||cleaning.active()||!cleanIdleRemote()){benchConsole.println("REJECT clean reset");return true;}
         cleaning.reset();for(auto& p:cleanProfiles)p=CleanProfile{};cleanIssued=false;
-        gwAccepted=true;Serial.println("CLEAN RESET; dirty mask unchanged");cleanStatus();return true;
+        gwAccepted=true;benchConsole.println("CLEAN RESET; dirty mask unchanged");cleanStatus();return true;
     }
     if(parseNumbers(cmd,"clean profile",v,7)){
-        if(assayRunning()||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||v[0]<1||v[0]>3){Serial.println("REJECT clean profile");return true;}
+        if(assayRunning()||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||v[0]<1||v[0]>3){benchConsole.println("REJECT clean profile");return true;}
         CleanProfile p;p.sourceMs=v[1];p.fillMs=v[2];p.settleMs=v[3];p.drainMs=v[4];p.totalMs=v[5];p.cycles=v[6];
-        cleanProfiles[v[0]-1]=p.valid()?p:CleanProfile{};gwAccepted=p.valid();Serial.println(gwAccepted?"CLEAN PROFILE staged":"REJECT profile bounds");return true;
+        cleanProfiles[v[0]-1]=p.valid()?p:CleanProfile{};gwAccepted=p.valid();benchConsole.println(gwAccepted?"CLEAN PROFILE staged":"REJECT profile bounds");return true;
     }
     if(parseNumbers(cmd,"clean start",v,1)){
         if(!(WQ_ENABLE_CLEAN_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||assayRunning()
             ||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||!flowReady()||v[0]<1||v[0]>ALL_VIALS||!dirtyStore.healthy()){
-            Serial.println("REJECT clean start");return true;
+            benchConsole.println("REJECT clean start");return true;
         }
         const uint8_t m=uint8_t(v[0]);
-        for(uint8_t i=0;i<3;++i)if((m&(1u<<i))&&!cleanProfiles[i].valid()){Serial.println("REJECT missing clean profile");return true;}
+        for(uint8_t i=0;i<3;++i)if((m&(1u<<i))&&!cleanProfiles[i].valid()){benchConsole.println("REJECT missing clean profile");return true;}
         // Journal before any pulse, even if cleaning previously clean vials.
-        if(!dirtyStore.mark(m)||!cleaning.start(m,cleanProfiles,millis())){Serial.println("REJECT dirty journal or plan");return true;}
+        if(!dirtyStore.mark(m)||!cleaning.start(m,cleanProfiles,millis())){benchConsole.println("REJECT dirty journal or plan");return true;}
         gwAccepted=true;cleanMoveLog();return true;
     }
     if(parseNumbers(cmd,"clean route",v,1)){
-        if(v[0]<1||v[0]>3||!cleanIdleRemote()||!cleaning.route(uint8_t(v[0]),millis()))Serial.println("REJECT clean route");
+        if(v[0]<1||v[0]>3||!cleanIdleRemote()||!cleaning.route(uint8_t(v[0]),millis()))benchConsole.println("REJECT clean route");
         else{gwAccepted=true;cleanMoveLog();}
         return true;
     }
     if(parseNumbers(cmd,"clean verify",v,1)){
-        if(v[0]<1||v[0]>3||!cleanIdleRemote()||!cleaning.verify(uint8_t(v[0]),millis())){Serial.println("REJECT clean verification");return true;}
+        if(v[0]<1||v[0]>3||!cleanIdleRemote()||!cleaning.verify(uint8_t(v[0]),millis())){benchConsole.println("REJECT clean verification");return true;}
         if(cleaning.step==CleanStep::Complete){
             if(cleaning.verified!=cleaning.mask||!dirtyStore.verified(cleaning.mask)){cleanFault("journal_commit");return true;}
-            Serial.println("CLEAN COMPLETE operator-verified rinse, not chemical residue measurement");
+            benchConsole.println("CLEAN COMPLETE operator-verified rinse, not chemical residue measurement");
         }
         gwAccepted=true;cleanMoveLog();return true;
     }
     if((cleaning.active()||cleaning.step==CleanStep::Fault)&&(!strcmp(cmd,"stop")||!strcmp(cmd,"clean stop"))){if(cleaning.active())cleanFault("operator_stop");else stopAll();return true;}
-    if(cleaning.active()||cleaning.step==CleanStep::Fault){Serial.println("REJECT cleaning owns controls or fault; use clean status/reset");return true;}
+    if(cleaning.active()||cleaning.step==CleanStep::Fault){benchConsole.println("REJECT cleaning owns controls or fault; use clean status/reset");return true;}
     return false;
 }
 
 bool gatewayCli(const char* line){
-    if(WQ_FLOW_SIMULATED&&!strncmp(line,"gw ",3)){Serial.println("FLOW SIM REJECT gateway; local console only");return true;}
+    if(WQ_FLOW_SIMULATED&&!strncmp(line,"gw ",3)){benchConsole.println("FLOW SIM REJECT gateway; local console only");return true;}
     if(!strncmp(line,"gw hello ",9)){
         if(!gwHex(line+9,32))return true;
-        Serial.printf("GW HELLO {\"version\":1,\"nonce\":\"%s\",\"boot_id\":\"%s\",\"last_seq\":%lu,\"uptime_ms\":%lu}\n",
+        benchConsole.printf("GW HELLO {\"version\":1,\"nonce\":\"%s\",\"boot_id\":\"%s\",\"last_seq\":%lu,\"uptime_ms\":%lu}\n",
             line+9,gwBoot,(unsigned long)gwSequence.last,(unsigned long)millis());
         return true;
     }
     if(strncmp(line,"gw ",3))return false;
     GatewayRequest r;
-    if(!r.parse(line)){Serial.println("GW ERROR malformed");return true;}
+    if(!r.parse(line)){benchConsole.println("GW ERROR malformed");return true;}
     gwAccepted=false;const char* reason="rejected";
     if(strcmp(r.boot,gwBoot))reason="boot_mismatch";
     else if(!gwSequence.consume(r.seq))reason="sequence_mismatch";
@@ -853,39 +862,45 @@ bool gatewayCli(const char* line){
         }
         if(gwAccepted)reason="accepted";
     }
-    Serial.printf("GW ACK {\"version\":1,\"boot_id\":\"%s\",\"request_id\":\"%s\",\"seq\":%lu,\"accepted\":%s,\"reason\":\"%s\",\"uptime_ms\":%lu,\"batch_id\":\"%s\"}\n",
+    benchConsole.printf("GW ACK {\"version\":1,\"boot_id\":\"%s\",\"request_id\":\"%s\",\"seq\":%lu,\"accepted\":%s,\"reason\":\"%s\",\"uptime_ms\":%lu,\"batch_id\":\"%s\"}\n",
         gwBoot,r.id,(unsigned long)r.seq,gwAccepted?"true":"false",reason,(unsigned long)millis(),batchId);
     return true;
 }
 
 void printStatus(){
-    Serial.printf("link=%d local=%u armed=%d slave_state=%u slave_ch=%u temp_c=",linked,outputs.gate.channel,outputs.gate.armed,remoteState,remoteChannel);
-    if(linked&&uint16_t(remoteTemp)!=INVALID_TEMP)Serial.printf("%.2f",remoteTemp/100.0f);else Serial.print("INVALID");
-    Serial.printf(" ads1_pin_v=%.4f ads2_pin_v=%.4f",adc1,adc2);
+    benchConsole.printf("link=%d local=%u armed=%d slave_state=%u slave_ch=%u temp_c=",linked,outputs.gate.channel,outputs.gate.armed,remoteState,remoteChannel);
+    if(linked&&uint16_t(remoteTemp)!=INVALID_TEMP)benchConsole.printf("%.2f",remoteTemp/100.0f);else benchConsole.print("INVALID");
+    benchConsole.printf(" ads1_pin_v=%.4f ads2_pin_v=%.4f",adc1,adc2);
     float ph=(adc1*WQ_ADC1_SCALE)*WQ_PH_SLOPE+WQ_PH_OFFSET;
-    if(WQ_ADC1_SCALE>0&&WQ_PH_SLOPE!=0&&isfinite(ph)&&ph>=0&&ph<=14)Serial.printf(" ph=%.3f",ph);else Serial.print(" ph=UNCALIBRATED_OR_INVALID");
+    if(WQ_ADC1_SCALE>0&&WQ_PH_SLOPE!=0&&isfinite(ph)&&ph>=0&&ph<=14)benchConsole.printf(" ph=%.3f",ph);else benchConsole.print(" ph=UNCALIBRATED_OR_INVALID");
     if(WQ_ADC2_SCALE>0&&WQ_TDS_FACTOR>0&&linked&&uint16_t(remoteTemp)!=INVALID_TEMP){
         float t=remoteTemp/100.0f;float raw=adc2*WQ_ADC2_SCALE;float v=raw/(1+0.02f*(t-25));
         float ppm=(133.42f*v*v*v-255.86f*v*v+857.39f*v)*0.5f*WQ_TDS_FACTOR;
-        if(isfinite(ppm)&&raw>=0&&raw<2.3f&&t>=0&&t<=50&&ppm>=0&&ppm<=1000)Serial.printf(" tds_ppm=%.1f",ppm);else Serial.print(" tds=OUT_OF_RANGE");
-    }else Serial.print(" tds=UNCALIBRATED_OR_INVALID");
-    Serial.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u\n",unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()));
+        if(isfinite(ppm)&&raw>=0&&raw<2.3f&&t>=0&&t<=50&&ppm>=0&&ppm<=1000)benchConsole.printf(" tds_ppm=%.1f",ppm);else benchConsole.print(" tds=OUT_OF_RANGE");
+    }else benchConsole.print(" tds=UNCALIBRATED_OR_INVALID");
+    benchConsole.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u\n",unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()));
 }
 void setup(){
-    outputs.begin();Serial.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();Wire.begin(9,8);Wire.setTimeOut(25);
+#ifdef WQ_SOURCE_PUMP_OFF_LEVEL
+    // OUT1 is the source pump. Set the output latch before enabling GPIO drive.
+    digitalWrite(EITEK_RELAYS[0], WQ_SOURCE_PUMP_OFF_LEVEL);
+    pinMode(EITEK_RELAYS[0], OUTPUT);
+#endif
+    outputs.begin();benchConsole.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();Wire.begin(9,8);Wire.setTimeOut(25);
     adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);if(adcReady)ads.setGain(GAIN_TWOTHIRDS);
     bus.begin(18,17);
 #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogBegin();
 #endif
-    Serial.println("EITEK bench V2: status | inventory | arm | pulse CH MS | calpulse CH MS | volume CH UL | capture | stop");
+    benchConsole.println("EITEK bench V2: status | inventory | arm | pulse CH MS | calpulse CH MS | volume CH UL | capture | stop");
     inventory(true,false);
-    Serial.println("CLEAN supervised: clean status | clean profile ID SOURCE FILL SETTLE DRAIN TOTAL CYCLES | clean start MASK");
+    startWifiOnboarding(true); startBenchConsole();
+    benchConsole.println("CLEAN supervised: clean status | clean profile ID SOURCE FILL SETTLE DRAIN TOTAL CYCLES | clean start MASK");
     cleanStatus();
-    Serial.println("BATCH supervised: batch start manual MASK | batch start scheduled | batch status");
-    Serial.println("NH3 supervised only: nh3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
-    Serial.println("NO3 supervised only: no3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL R3_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
-    Serial.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
+    benchConsole.println("BATCH supervised: batch start manual MASK | batch start scheduled | batch status");
+    benchConsole.println("NH3 supervised only: nh3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
+    benchConsole.println("NO3 supervised only: no3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL R3_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
+    benchConsole.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
 }
 void loop(){
     #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
@@ -893,7 +908,7 @@ void loop(){
     #endif
     uint32_t now=millis();outputs.tick(now);
 #if WQ_ESPNOW_DRYRUN
-    if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;Serial.println("DRY RESUME heartbeat");}
+    if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;benchConsole.println("DRY RESUME heartbeat");}
     if(!dryPaused)
 #endif
     if(elapsed(now,lastPoll,250)){lastPoll=now;bool ok=poll();if(!ok&&WQ_LINK_ENABLED){outputs.stop();
@@ -925,45 +940,45 @@ void loop(){
     no2Tick();no3Tick();nh3Tick();
     const char* s=cli.read();if(!s)return;
 #if WQ_ESPNOW_FLOW
-    if(!strcmp(s,"flow status")){Serial.printf("FLOW mode=%s link=%u sync=%u local=%u remote=%u\n",WQ_FLOW_PHYSICAL?"physical":"simulation",unsigned(linked),unsigned(flowSynced),unsigned(outputs.gate.channel),unsigned(remoteChannel));return;}
+    if(!strcmp(s,"flow status")){benchConsole.printf("FLOW mode=%s link=%u sync=%u local=%u remote=%u\n",WQ_FLOW_PHYSICAL?"physical":"simulation",unsigned(linked),unsigned(flowSynced),unsigned(outputs.gate.channel),unsigned(remoteChannel));return;}
 #endif
     #if WQ_ESPNOW_DRYRUN
     if(dryCli(s))return;
     #endif
     if(gatewayCli(s)||cleanCli(s)||batchCli(s))return;
     unsigned ch=0,ms=0;uint32_t args[2]={};
-    if(!strcmp(s,"stop")){if(no2.active())no2Fault("operator_stop");else if(no3.active())no3Fault("operator_stop");else if(nh3.active())nh3Fault("operator_stop");else stopAll();Serial.println("STOP");}
+    if(!strcmp(s,"stop")){if(no2.active())no2Fault("operator_stop");else if(no3.active())no3Fault("operator_stop");else if(nh3.active())nh3Fault("operator_stop");else stopAll();benchConsole.println("STOP");}
     else if(no2Cli(s)||no3Cli(s)||nh3Cli(s))return;
-    else if(assayBlocked(AssayId::None,no2,no3,nh3)){Serial.println("REJECT assay owns controls; use no2/no3/nh3 status/reset");return;}
+    else if(assayBlocked(AssayId::None,no2,no3,nh3)){benchConsole.println("REJECT assay owns controls; use no2/no3/nh3 status/reset");return;}
     else if(!strcmp(s,"adc scan")){
         if(WQ_ENABLE_OUTPUTS||outputs.gate.armed||outputs.gate.channel||remoteChannel||assayRunning()){
-            Serial.println("ADC REJECT unsafe scan");return;
+            benchConsole.println("ADC REJECT unsafe scan");return;
         }
         for(uint8_t address=0x48;address<=0x4b;++address){
             Wire.beginTransmission(address);
             uint8_t rc=Wire.endTransmission();
-            Serial.printf("ADC PROBE address=0x%02x result=%u\n",unsigned(address),unsigned(rc));
+            benchConsole.printf("ADC PROBE address=0x%02x result=%u\n",unsigned(address),unsigned(rc));
         }
         adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);
         if(adcReady)ads.setGain(GAIN_TWOTHIRDS);
         else {adc1=NAN;adc2=NAN;}
-        Serial.printf("ADC configured=0x%02x ready=%u\n",unsigned(WQ_ADS_ADDRESS),unsigned(adcReady));
+        benchConsole.printf("ADC configured=0x%02x ready=%u\n",unsigned(WQ_ADS_ADDRESS),unsigned(adcReady));
     }
     else if(!strcmp(s,"status"))printStatus();
     else if(!strcmp(s,"inventory")){
-        if(!outputs.gate.armed&&!remoteChannel&&remoteState!=STATE_CAMERA_BUSY)inventory(true,false);else Serial.println("REJECT busy");
+        if(!outputs.gate.armed&&!remoteChannel&&remoteState!=STATE_CAMERA_BUSY)inventory(true,false);else benchConsole.println("REJECT busy");
     }else if(!strcmp(s,"capture")){
-        if(!canMasterCapture(linked,outputs.gate.armed,remoteState,remoteChannel)){Serial.println("REJECT: disarm both controllers before capture");return;}
-        if(command(CMD_CAPTURE,0)){remoteState=STATE_CAMERA_BUSY;Serial.printf("CAM REQUEST %u (JPEG on slave UART)\n",seq?unsigned(seq):65536u);}
-        else Serial.println("REJECT: capture not acknowledged");
-    }else if(!strcmp(s,"arm")){if(!WQ_COMMAND_LINK||!canMasterArm(linked,outputs.gate.channel!=0,remoteState,remoteChannel)){Serial.println("REJECT: link or remote busy/fault");return;}
-        if(!dirtyStore.mark(ALL_VIALS)){Serial.println("REJECT dirty journal");return;}
-        if(!masterArm(millis())){Serial.println("REJECT: outputs disabled");return;}
-        if(!command(CMD_ARM,0))outputs.stop();else remoteState=1;Serial.println(outputs.gate.armed?"ARM request accepted":"REJECT");}
+        if(!canMasterCapture(linked,outputs.gate.armed,remoteState,remoteChannel)){benchConsole.println("REJECT: disarm both controllers before capture");return;}
+        if(command(CMD_CAPTURE,0)){remoteState=STATE_CAMERA_BUSY;benchConsole.printf("CAM REQUEST %u (JPEG on slave UART)\n",seq?unsigned(seq):65536u);}
+        else benchConsole.println("REJECT: capture not acknowledged");
+    }else if(!strcmp(s,"arm")){if(!WQ_COMMAND_LINK||!canMasterArm(linked,outputs.gate.channel!=0,remoteState,remoteChannel)){benchConsole.println("REJECT: link or remote busy/fault");return;}
+        if(!dirtyStore.mark(ALL_VIALS)){benchConsole.println("REJECT dirty journal");return;}
+        if(!masterArm(millis())){benchConsole.println("REJECT: outputs disabled");return;}
+        if(!command(CMD_ARM,0))outputs.stop();else remoteState=1;benchConsole.println(outputs.gate.armed?"ARM request accepted":"REJECT");}
     else if(parsePulse(s,"pulse",ch,ms)){
         // Reserve OUT6 for inactive vial. No concurrent local/remote loads during bench tests.
         bool ok=ch>=1&&ch<=8&&ch!=6&&ms<=MAX_PULSE_MS&&linked&&remoteState==1&&remoteChannel==0&&masterPulse(ch,ms,8,millis());
-        Serial.println(ok?"OK":"REJECT");
+        benchConsole.println(ok?"OK":"REJECT");
     }else if(parseNumbers(s,"calpulse",args,2)||parseNumbers(s,"volume",args,2)){
         outputs.tick(millis());const bool raw=!strncmp(s,"calpulse ",9);
         const uint32_t pump=args[0],amount=args[1];
@@ -974,6 +989,6 @@ void loop(){
         }
         if(ok){ok=command(uint16_t(raw?pump:VOLUME_COMMAND_BASE+pump),uint16_t(amount));
             if(ok){remoteState=2;remoteChannel=uint16_t(pump);}else stopAll();}
-        Serial.println(ok?"ACCEPTED not measured":"REJECT");
-    }else Serial.println("Unknown command");
+        benchConsole.println(ok?"ACCEPTED not measured":"REJECT");
+    }else benchConsole.println("Unknown command");
 }

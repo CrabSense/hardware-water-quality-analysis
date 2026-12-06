@@ -15,6 +15,7 @@ static_assert(WQ_GPIO_BENCH_ACTIVE_LEVEL>=-1&&WQ_GPIO_BENCH_ACTIVE_LEVEL<=1,"Use
 using namespace wq;
 constexpr bool master=WQ_GPIO_BENCH_MASTER;
 constexpr bool configured=WQ_GPIO_BENCH_ACTIVE_LEVEL>=0;
+static_assert(!master || !configured, "EITEK relay outputs are locked in GPIO bench mode");
 const uint8_t* pins=master?EITEK_RELAYS:SLAVE_PUMPS;
 GpioBench bench(master,configured);Line cli;
 uint8_t applied=0;

@@ -8,3 +8,10 @@ P6: in read-only master run adc scan (0x48–0x4b), confirm configured address a
 
 ## Evidence
 P5.2 user log: DRY LINK_EXPIRED prev_ch=1 prev_armed=1, ch=0 armed=0 sync=0; heartbeat resume without restart; local volatile E-stop blocks remote ARM. Main CI #42 success. P3 radio replay hardware test deferred; logical duplicate test is not a substitute. Record build commit, board/port, measurement method, actual values, log and operator for every gate. No PASS from a planned result. Existing reference docs describe supervised RS485 workflow, not proof it runs through current ESP-NOW dry-run firmware.
+
+## P6.1 — Slave sensor and USB candidate (2026-12-05)
+Standalone bench: EITEK ADS1115 address scan returned NACK; GPIO1 pH and GPIO2 TDS produced raw voltages, not calibrated measurements. PT100 diagnostic ~758 C with no fault bit, not valid. Camera previously received CRC-valid JPEGs at 160x120/20 FPS, later no frames. No production measurement acceptance.
+
+Use `pio run -e esp32-slave-sensor-check -t upload --upload-port COM10` only after isolating all load power, confirming board flash/PSRAM and pins, verifying ADC input voltage/dividers and MAX31865 wiring. `pio device monitor -p COM10 -b 115200`; logs `SENSOR RAW`, `RTD RAW` are local diagnostics. The target uses 3-wire PT100 with nominal 430 ohm reference for diagnosis only; no temperature publication, pH/TDS calibration, radio, RS485 or outputs. `capture 1` requests an on-demand UVC frame while disarmed; no continuous stream or simultaneous dosing. Close monitor before using `tools/capture_camera.py --port COM10 --out sample.jpg`. Check actual probe resistance and reference before enabling PT100. Never connect 5 V AO directly to ADC; measure divider node first. Do not attach this target to production Kiosk.
+
+Remaining: verify real ADC response and calibration, valid PT100, simultaneous sensor/camera acceptance, secure versioned sensor transport with freshness/source identity, migrate NH3 pH evidence and inventory, Kiosk/BE/UI contract and cross-repo tests. Existing master ADS path and safety flags are unchanged. No flash, live deploy or approval implied by CI.

@@ -4,10 +4,12 @@
 #include "../shared/WaterBus.h"
 #include "../shared/EspNowBenchWatchdog.h"
 #include "../shared/Inventory.h"
+#include "../shared/WifiOnboarding.h"
 #include "../shared/Integration.h"
 #include "CameraSession.h"
 #include "CalibrationStore.h"
 #include "../shared/No2Recipe.h"
+#include "SensorCheck.h"
 #ifndef WQ_ENABLE_CAL_PULSE
 #define WQ_ENABLE_CAL_PULSE 0
 #endif
@@ -20,7 +22,7 @@ FlowLease flowLease;
 #if WQ_ESPNOW_DRYRUN
 DryRun dryRun;
 void dryStatus(const char* reason,unsigned prevChannel=0,unsigned prevArmed=0){
-    Serial.printf("DRY %s simulated armed=%u ch=%u sync=%u arms=%lu pulses=%lu stops=%lu estop=%u prev_ch=%u prev_armed=%u\n",reason,
+    benchConsole.printf("DRY %s simulated armed=%u ch=%u sync=%u arms=%lu pulses=%lu stops=%lu estop=%u prev_ch=%u prev_armed=%u\n",reason,
         unsigned(dryRun.simulated.armed),unsigned(dryRun.simulated.channel),unsigned(dryRun.synced),
         (unsigned long)dryRun.arms,(unsigned long)dryRun.pulses,(unsigned long)dryRun.stops,
         unsigned(dryRun.estopped),prevChannel,prevArmed);
@@ -41,7 +43,7 @@ uint16_t temperature=INVALID_TEMP;
 #endif
 void tickLoads(uint32_t now){
 #if WQ_ESPNOW_FLOW
-    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();linkSeen=false;Serial.println("FLOW LINK_EXPIRED; disarmed");}
+    if(flowLease.tick(now)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();linkSeen=false;benchConsole.println("FLOW LINK_EXPIRED; disarmed");}
 #endif
     if(!linkSeen||elapsed(now,lastLink,LINK_LEASE_MS)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();return;}
     const bool was=outputs.gate.channel!=0;
@@ -122,14 +124,17 @@ void handle(const uint8_t* b,size_t n){
     uint8_t r[8];memcpy(r,b,6);bus.send(r,seal(r,6));
 }
 void setup(){
-    outputs.begin();Serial.begin(115200);calibration.begin();bus.begin(9,8);
+    outputs.begin();benchConsole.begin(115200);calibration.begin();bus.begin(9,8);
     SPI.begin(12,13,11,10);
-    if(WQ_ENABLE_PT100){
+    sensorAdcBegin();
+    if(WQ_ENABLE_PT100||WQ_SLAVE_SENSOR_CHECK){
         rtdReady=rtd.begin(WQ_PT100_WIRES==3?MAX31865_3WIRE:WQ_PT100_WIRES==4?MAX31865_4WIRE:MAX31865_2WIRE);
         if(rtdReady)rtd.enable50Hz(true);
     }
-    Serial.println("Slave V2: remote ARM/calibration pulse/volume/capture, local status | stop | inventory | capture ID | cal list");
+    sensorCheckBegin(rtdReady,WQ_PT100_WIRES,WQ_PT100_RREF);
+    benchConsole.println("Slave V2: remote ARM/calibration pulse/volume/capture, local status | stop | inventory | capture ID | cal list");
     inventory(false,true);
+    startWifiOnboarding(false); startBenchConsole();
 #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogBegin();
 #endif
@@ -147,9 +152,18 @@ void loop(){
     else if(wasArmed!=dryRun.simulated.armed||wasChannel!=dryRun.simulated.channel)dryStatus("TIMER");
 #endif
     uint8_t buf[64];size_t n=bus.receive(buf);if(n)handle(buf,n);
+#if WQ_WIFI_SENSOR_RAW
+    static uint32_t lastWifiSensorSample=0;
+    if(camera.gate.canArm()&&elapsed(now,lastWifiSensorSample,1000)){
+        lastWifiSensorSample=now;
+        sendWifiSensorRaw();
+    }
+#endif
     // MAX31865 library conversion blocks ~75ms. Never sample during active dosing;
     // this avoids delaying OFF timing. Publish invalid if old temperature too stale.
-    if(rtdReady&&!outputs.gate.channel&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
+    if(WQ_SLAVE_SENSOR_CHECK&&!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
+        lastSample=now;sensorCheckRead(rtd,rtdReady,WQ_PT100_RREF);
+    }else if(WQ_ENABLE_PT100&&rtdReady&&!outputs.gate.channel&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
         lastSample=now;float c=rtd.temperature(100.0f,WQ_PT100_RREF);uint8_t fault=rtd.readFault();
         temperature=(!fault&&isfinite(c)&&c>=-10&&c<=60)?uint16_t(int16_t(lroundf(c*100))):INVALID_TEMP;
         if(fault)rtd.clearFault();
@@ -158,8 +172,8 @@ void loop(){
     const char* s=cli.read();
     if(s){
 #if WQ_ESPNOW_FLOW
-        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){flowLease.estop();receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();Serial.println("FLOW ESTOP latched");return;}
-        if(!strcmp(s,"flow clear")){flowLease.clear();outputs.stop();Serial.println("FLOW ESTOP cleared; remote STOP required");return;}
+        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){flowLease.estop();receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();benchConsole.println("FLOW ESTOP latched");return;}
+        if(!strcmp(s,"flow clear")){flowLease.clear();outputs.stop();benchConsole.println("FLOW ESTOP cleared; remote STOP required");return;}
 #endif
 #if WQ_ESPNOW_DRYRUN
         if(!strcmp(s,"dry status")){dryStatus("STATUS");return;}
@@ -167,19 +181,19 @@ void loop(){
         if(!strcmp(s,"dry clear")){dryRun.clearEmergency();dryStatus("ESTOP_CLEARED");return;}
         if(!strcmp(s,"stop")){dryRun.reset();dryStatus("LOCAL_STOP");}
 #endif
-        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();Serial.println("STOP");}
-        else if(!strcmp(s,"status"))Serial.printf("armed=%d ch=%u temp_raw=%u camera_state=%u\n",outputs.gate.armed,outputs.gate.channel,temperature,camera.gate.state(outputs.gate));
+        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();benchConsole.println("STOP");}
+        else if(!strcmp(s,"status"))benchConsole.printf("armed=%d ch=%u temp_raw=%u camera_state=%u\n",outputs.gate.armed,outputs.gate.channel,temperature,camera.gate.state(outputs.gate));
         else if(!strcmp(s,"inventory")){
-            if(!outputs.gate.armed&&!camera.gate.busy())inventory(false,true);else Serial.println("REJECT busy");
+            if(!outputs.gate.armed&&!camera.gate.busy())inventory(false,true);else benchConsole.println("REJECT busy");
         }else if(!strncmp(s,"cal ",4)){
-            if(outputs.gate.armed||!camera.gate.canArm())Serial.println("CAL ERROR busy");
-            else if(!calibration.handle(s))Serial.println("CAL ERROR syntax");
+            if(outputs.gate.armed||!camera.gate.canArm())benchConsole.println("CAL ERROR busy");
+            else if(!calibration.handle(s))benchConsole.println("CAL ERROR syntax");
         }else{
             unsigned long id=0;char extra;
             if(strncmp(s,"capture ",8)==0&&sscanf(s,"capture %lu %c",&id,&extra)==1&&id&&id<=UINT32_MAX){
-                if(camera.request(uint32_t(id),outputs.gate.armed))Serial.printf("CAM WAIT %lu\n",id);
-                else Serial.printf("CAM ERROR %lu not_ready_or_busy\n",id);
-            }else Serial.println("Unknown command");
+                if(camera.request(uint32_t(id),outputs.gate.armed))benchConsole.printf("CAM WAIT %lu\n",id);
+                else benchConsole.printf("CAM ERROR %lu not_ready_or_busy\n",id);
+            }else benchConsole.println("Unknown command");
         }
     }
     if(!outputs.gate.armed)camera.tick();

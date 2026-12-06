@@ -56,7 +56,7 @@ class WaterBus {
     }
     bool check(const char* label,esp_err_t rc){
         if(rc==ESP_OK)return true;
-        Serial.printf("ESPNOW ERROR %s %s\n",label,esp_err_to_name(rc));return false;
+        benchConsole.printf("ESPNOW ERROR %s %s\n",label,esp_err_to_name(rc));return false;
     }
     static bool macValid(uint64_t mac){return mac&&mac<=0xffffffffffffULL&&!((mac>>40)&1);}
     static void randomNonce(uint8_t* p){do{esp_fill_random(p,16);}while(!nonzero(p,16));}
@@ -74,7 +74,7 @@ class WaterBus {
         return check("send",esp_now_send(peer,reinterpret_cast<const uint8_t*>(&f),sizeof(f)));
     }
     void stats(){
-        if(sent&&sent%20==0)Serial.printf("ESPNOW STATS sent=%lu pass=%lu fail=%lu rejected=%lu\n",
+        if(sent&&sent%20==0)benchConsole.printf("ESPNOW STATS sent=%lu pass=%lu fail=%lu rejected=%lu\n",
             (unsigned long)sent,(unsigned long)passed,(unsigned long)failed,(unsigned long)rejected);
     }
     void fail(){phase=Idle;++failed;stats();}
@@ -86,18 +86,18 @@ public:
         const uint64_t remote=WQ_ESPNOW_MASTER?wqkeys::SLAVE_MAC:wqkeys::MASTER_MAC;
         if(!macValid(local)||!macValid(remote)||local==remote||!nonzero(wqkeys::PMK,16)||
            !nonzero(wqkeys::LMK,16)||!nonzero(wqkeys::AUTH,32)||constantEqual(wqkeys::PMK,wqkeys::LMK,16)){
-            Serial.println("ESPNOW ERROR local key provisioning required");return;
+            benchConsole.println("ESPNOW ERROR local key provisioning required");return;
         }
         for(unsigned i=0;i<6;++i)peer[i]=uint8_t(remote>>((5-i)*8));
-        if(!WiFi.mode(WIFI_STA)){Serial.println("ESPNOW ERROR WIFI_STA");return;}
+        if(!WiFi.mode(WIFI_STA)){benchConsole.println("ESPNOW ERROR WIFI_STA");return;}
         WiFi.disconnect(false,false);
         uint8_t own[6]{};
         if(!check("local_mac",esp_wifi_get_mac(WIFI_IF_STA,own)))return;
         uint64_t actual=0;for(uint8_t b:own)actual=(actual<<8)|b;
-        if(actual!=local){Serial.println("ESPNOW ERROR wrong board or role");return;}
+        if(actual!=local){benchConsole.println("ESPNOW ERROR wrong board or role");return;}
         if(!check("power_save",esp_wifi_set_ps(WIFI_PS_NONE))||!check("channel",esp_wifi_set_channel(channel,WIFI_SECOND_CHAN_NONE)))return;
         inbox=xQueueCreate(8,sizeof(SecureFrame));
-        if(!inbox){Serial.println("ESPNOW ERROR queue");return;}
+        if(!inbox){benchConsole.println("ESPNOW ERROR queue");return;}
         if(!check("init",esp_now_init())||!check("pmk",esp_now_set_pmk(wqkeys::PMK)))return;
         esp_now_peer_info_t info{};memcpy(info.peer_addr,peer,6);info.channel=channel;info.ifidx=WIFI_IF_STA;
         memcpy(info.lmk,wqkeys::LMK,16);info.encrypt=true;
@@ -106,9 +106,9 @@ public:
         if(!check("callback",esp_now_register_recv_cb(onRx))){instance()=nullptr;return;}
         randomNonce(masterSession);
         ready=true;
-        if(WQ_ESPNOW_FLOW)Serial.println(WQ_FLOW_PHYSICAL?"ESPNOW FLOW PHYSICAL SUPERVISED":"ESPNOW FLOW SIMULATION ONLY; no GPIO; no gateway");
-        if(WQ_ESPNOW_DRYRUN)Serial.println("ESPNOW DRY_RUN: simulated commands only; outputs disabled");
-        Serial.printf("ESPNOW READY SECURE READ_ONLY role=%s channel=%u peer=%012llX\n",WQ_ESPNOW_MASTER?"MASTER":"SLAVE",unsigned(channel),(unsigned long long)remote);
+        if(WQ_ESPNOW_FLOW)benchConsole.println(WQ_FLOW_PHYSICAL?"ESPNOW FLOW PHYSICAL SUPERVISED":"ESPNOW FLOW SIMULATION ONLY; no GPIO; no gateway");
+        if(WQ_ESPNOW_DRYRUN)benchConsole.println("ESPNOW DRY_RUN: simulated commands only; outputs disabled");
+        benchConsole.printf("ESPNOW READY SECURE READ_ONLY role=%s channel=%u peer=%012llX\n",WQ_ESPNOW_MASTER?"MASTER":"SLAVE",unsigned(channel),(unsigned long long)remote);
     }
     const uint8_t* peerSession()const{return current.session;}
     void invalidateSession(){if(phase!=Idle)fail();randomNonce(masterSession);sequence=0;}
@@ -120,7 +120,7 @@ public:
     void send(const uint8_t* data,size_t n){
         if(!ready)return;
         if(WQ_ESPNOW_MASTER){
-            if(!radioRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))&&!(WQ_ESPNOW_FLOW&&flowRequest(data,n))){Serial.println("ESPNOW REJECT write");return;}
+            if(!radioRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))&&!(WQ_ESPNOW_FLOW&&flowRequest(data,n))){benchConsole.println("ESPNOW REJECT write");return;}
             if(phase!=Idle)fail();
             if(++sequence==0){randomNonce(masterSession);++sequence;}
             ++sent;started=millis();pollLength=uint8_t(n);memcpy(pollData,data,n);

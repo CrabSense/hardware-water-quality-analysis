@@ -53,10 +53,10 @@ public:
         draft[ch-1]=Calibration{};return true;
     }
     void print()const{
-        Serial.printf("CAL mask=0x%02x storage=%s\n",unsigned(mask()),ready?"ready":"error");
+        benchConsole.printf("CAL mask=0x%02x storage=%s\n",unsigned(mask()),ready?"ready":"error");
         for(unsigned i=0;i<7;++i){
             const auto& c=active[i];
-            Serial.printf("CAL CH%u %s lo_ms=%lu lo_ul=%lu hi_ms=%lu hi_ul=%lu check_ms=%lu check_ul=%lu draft=%u\n",
+            benchConsole.printf("CAL CH%u %s lo_ms=%lu lo_ul=%lu hi_ms=%lu hi_ul=%lu check_ms=%lu check_ul=%lu draft=%u\n",
                 i+1,c.valid()?"verified":"unverified",(unsigned long)c.loMs,(unsigned long)c.loUl,
                 (unsigned long)c.hiMs,(unsigned long)c.hiUl,(unsigned long)c.checkMs,(unsigned long)c.checkUl,unsigned(draft[i].fitted()));
         }
@@ -65,14 +65,14 @@ public:
         if(!strcmp(s,"cal list")){print();return true;}
         uint32_t v[9]={};
         if(parseNumbers(s,"cal clear",v,1)){
-            Serial.println(v[0]>=1&&v[0]<=7&&clear(uint8_t(v[0]))?"CAL CLEARED":"CAL ERROR clear_failed");return true;
+            benchConsole.println(v[0]>=1&&v[0]<=7&&clear(uint8_t(v[0]))?"CAL CLEARED":"CAL ERROR clear_failed");return true;
         }
         if(parseNumbers(s,"cal fit",v,9)){
             uint32_t a[3]={v[2],v[3],v[4]},b[3]={v[6],v[7],v[8]};
-            Serial.println(v[0]>=1&&v[0]<=7&&stage(uint8_t(v[0]),v[1],a,v[5],b)?"CAL FITTED verify_required":"CAL ERROR invalid_fit_or_storage");return true;
+            benchConsole.println(v[0]>=1&&v[0]<=7&&stage(uint8_t(v[0]),v[1],a,v[5],b)?"CAL FITTED verify_required":"CAL ERROR invalid_fit_or_storage");return true;
         }
         if(parseNumbers(s,"cal verify",v,3)){
-            Serial.println(v[0]>=1&&v[0]<=7&&verify(uint8_t(v[0]),v[1],v[2])?"CAL VERIFIED":"CAL ERROR invalid_check_or_storage");return true;
+            benchConsole.println(v[0]>=1&&v[0]<=7&&verify(uint8_t(v[0]),v[1],v[2])?"CAL VERIFIED":"CAL ERROR invalid_check_or_storage");return true;
         }
         return false;
     }

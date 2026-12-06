@@ -33,6 +33,12 @@ static_assert(!WQ_FLOW_PHYSICAL||(WQ_ACTIVE_LEVEL==HIGH||WQ_ACTIVE_LEVEL==LOW),"
 #ifndef WQ_RS485_DIR
 #define WQ_RS485_DIR -1
 #endif
+#include "WaterBenchConsole.h"
+
+#if defined(WQ_WIFI_TRANSPORT) && WQ_WIFI_TRANSPORT
+static_assert(!WQ_ENABLE_OUTPUTS && !WQ_ENABLE_RS485,
+              "WaterBench Wi-Fi commissioning must not drive physical loads");
+#endif
 namespace wq {
 class Outputs {
     const uint8_t* pins; uint8_t count; uint8_t current=0;
@@ -44,7 +50,7 @@ public:
         for(uint8_t i=0;i<count;++i){digitalWrite(pins[i],!WQ_ACTIVE_LEVEL);pinMode(pins[i],OUTPUT);}
     }
     void apply(){
-        if(WQ_FLOW_SIMULATED){if(current!=gate.channel){current=gate.channel;Serial.printf("FLOW SIM OUTPUT ch=%u\n",unsigned(current));}return;}
+        if(WQ_FLOW_SIMULATED){if(current!=gate.channel){current=gate.channel;benchConsole.printf("FLOW SIM OUTPUT ch=%u\n",unsigned(current));}return;}
         if(!WQ_ENABLE_OUTPUTS)return;
         if(current==gate.channel)return;
         for(uint8_t i=0;i<count;++i)digitalWrite(pins[i],!WQ_ACTIVE_LEVEL);
@@ -94,8 +100,8 @@ class Line {
     char b[160];size_t n=0;bool bad=false;
 public:
     const char* read(){
-        for(unsigned budget=0;budget<80&&Serial.available();++budget){
-            char c=char(Serial.read());
+        for(unsigned budget=0;budget<80&&benchConsole.available();++budget){
+            char c=char(benchConsole.read());
             if(c=='\r'||c=='\n'){if(bad){bad=false;n=0;continue;}if(!n)continue;b[n]=0;n=0;return b;}
             if(n<sizeof(b)-1)b[n++]=c;else bad=true;
         }

@@ -12,6 +12,38 @@ Use separate serial ports when uploading; monitor UART at 115200. Default builds
 
 See [bench wiring and commissioning](docs/v2-bench.md) and [register contract](docs/v2-modbus.md). CI builds both targets and runs shared host tests. Hardware acceptance is not implied by compilation.
 
+## Wi-Fi controller registration
+
+The opt-in targets `eitek-wifi-onboarding` and `slave-wifi-onboarding` register
+with the existing HTTPS Kiosk controller endpoint. Install these builds with
+actuator power isolated. Registration then runs over Wi-Fi without a COM port.
+
+Create the ignored file `firmware/shared/WaterBenchWifi.local.h` on the build
+machine. Define `WQ_WIFI_SSID` and `WQ_WIFI_PASSWORD` as C++ string literals,
+`WQ_KIOSK_HTTPS_URL` as the provisioned Kiosk HTTPS origin without a trailing
+slash, and `WQ_KIOSK_CA_PEM` as a string containing the trusted certificate
+authority PEM. The Kiosk hostname must match its certificate. Keep the header
+and firmware binaries containing local Wi-Fi settings private. If the network
+uses a local NTP server, set `WQ_WIFI_NTP_SERVER` to its hostname so the board
+can validate certificate dates.
+
+In **Controller tự đăng ký**, approve both boards. Their codes are
+`waterbench-master-<hardwareId>` and `waterbench-slave-<hardwareId>`. In
+**Phân tích nước**, select the same Kiosk, load the approved Wi-Fi boards and
+select their hardware IDs before registering the station.
+
+These targets lock outputs and RS485. For Wi-Fi transport set
+`WQ_WIFI_TRANSPORT_HOST`, `WQ_WIFI_TRANSPORT_PORT` and a distinct
+`WQ_WIFI_TRANSPORT_KEY` (64 hexadecimal characters) for each role
+(`WQ_WIFI_MASTER` is 1 for the master and 0 for the slave). The CA above must
+also trust the transport server, whose certificate identity must match the host.
+These settings are independent of the optional HTTPS registration URL.
+
+The transport preserves the existing inventory, status, command and JPEG lines
+over TLS. The commissioning builds allow link and camera acceptance without
+powering actuators. Full wet-run acceptance still requires the controller-to-
+controller link, validated calibration and supervised load commissioning.
+
 ## P0.6 USB camera commissioning
 A third, **camera-only** target for the same ESP32-S3 secondary board receives native USB UVC MJPEG and exports one fresh JPEG via UART. Do not run with load power connected. See [camera bench](docs/v2-camera.md). P0.8 also integrates on-demand UVC in the dosing slave, with an exclusive disarmed capture phase. Kiosk upload remains pending. CI builds all three targets.
 
