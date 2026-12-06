@@ -39,3 +39,6 @@ Master serial: status, arm, pulse 1 250, calpulse 1 250 (explicit calibration-bu
 
 ## Follow-up
 P0 hardware checks, then calibration of seven dosing pumps and water volumes, nonblocking assay recipes based on exact kits (NO2 Sera, NO3 VASTOCEAN, NH3/NH4 Thuy Phuoc), UVC capture, Kiosk authenticated gateway integration. Run scheduled three assays only after supply and hydraulic validation.
+
+## Isolated OUT8 lighting diagnostic
+Wi-Fi commissioning only: after physically isolating OUT1–OUT7 load power and verifying OUT8 inactive polarity with the lamp disconnected, set `WQ_LIGHT_OFF_LEVEL` to the measured HIGH or LOW in the ignored local Wi-Fi header. Default builds do not drive OUT8. Flash Master only. Use the local USB UART at 115200, send `light on`, `light off`, or `light status`. A pulse expires after 60 seconds and cannot be extended while on. No remote light command is exposed. Local UART operation does not require network connectivity; disconnect lamp power if necessary. Verify reset behavior before attaching the lamp. Do not use this diagnostic for production assays.
