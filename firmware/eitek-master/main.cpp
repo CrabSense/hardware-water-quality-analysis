@@ -1006,6 +1006,18 @@ void loop(){
             }
             if(ok)Serial.printf("SERVICE OUT%u PULSE ACCEPTED not measured\n",unsigned(v[0]));
             else Serial.println("SERVICE REJECT local output interlock");
+        }else if(parseNumbers(service,"prime",v,2)){
+            bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PRIME_MS
+                &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
+                &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
+            if(ok){
+                ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
+                if(ok)ok=command(0,0)&&flowReady()&&!remoteState&&!remoteChannel;
+                if(ok)ok=command(CMD_ARM,0)&&poll()&&flowReady()&&remoteState==1&&!remoteChannel;
+                if(ok)ok=command(uint16_t(PRIME_COMMAND_BASE+v[0]),uint16_t(v[1]));
+                if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}else stopAll();
+            }
+            Serial.println(ok?"SERVICE PRIME ACCEPTED not measured":"SERVICE REJECT prime interlock");
         }else if(parseNumbers(service,"calpulse",v,2)){
             bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
                 &&linked&&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel

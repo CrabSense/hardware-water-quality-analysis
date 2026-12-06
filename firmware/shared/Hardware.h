@@ -66,6 +66,7 @@ public:
         if(ch==(WQ_ESPNOW_MASTER?6:8))return false;
 #endif
         bool ok=gate.pulse(ch,ms,limit,now);apply();return ok;}
+    bool prime(uint8_t ch,uint16_t ms,uint32_t now){if(!WQ_ENABLE_OUTPUTS||ch>count)return false;bool ok=gate.prime(ch,ms,now);apply();return ok;}
     void stop(){gate.disarm();apply();}
     void tick(uint32_t now){gate.tick(now);apply();}
 };

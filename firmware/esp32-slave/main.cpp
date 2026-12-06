@@ -134,6 +134,8 @@ void handle(const uint8_t* b,size_t n){
     else if(linkSeen&&camera.gate.canArm()&&!elapsed(now,lastLink,LINK_LEASE_MS)){
         if(ch>=1&&ch<=7&&(WQ_ENABLE_CAL_PULSE||WQ_FLOW_SIMULATED)&&ms>=CAL_MIN_MS&&ms<=MAX_PULSE_MS){
             ok=outputs.pulse(ch,ms,7,now);if(ok)receipt.begin(seq);
+        }else if(WQ_FLOW_PHYSICAL&&WQ_ENABLE_CAL_PULSE&&ch>PRIME_COMMAND_BASE&&ch<=PRIME_COMMAND_BASE+7&&ms>=CAL_MIN_MS&&ms<=MAX_PRIME_MS){
+            ok=outputs.prime(uint8_t(ch-PRIME_COMMAND_BASE),ms,now);
         }else if(ch>VOLUME_COMMAND_BASE&&ch<=VOLUME_COMMAND_BASE+7){
             const uint8_t pump=uint8_t(ch-VOLUME_COMMAND_BASE);uint16_t duration=0;
             if(calibration.duration(pump,ms,duration))ok=outputs.pulse(pump,duration,7,now);
