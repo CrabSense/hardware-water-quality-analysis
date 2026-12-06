@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/wifi_recovery_test.cpp -o /tmp/wifi-recovery && /tmp/wifi-recovery
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/bench_test.cpp -o /tmp/bench && /tmp/bench
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/camera_test.cpp -o /tmp/camera-test && /tmp/camera-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/integration_test.cpp -o /tmp/integration-test && /tmp/integration-test
