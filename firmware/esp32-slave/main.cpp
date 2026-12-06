@@ -110,7 +110,13 @@ void handle(const uint8_t* b,size_t n){
     }
 #endif
 #if WQ_ESPNOW_FLOW
-    if(!flowLease.permit(bus.peerSession(),ch,now)){exception(16,3);return;}
+    if(!flowLease.permit(bus.peerSession(),ch,now)){
+        // Authenticated STOP must de-energize even when the lease expired.
+        // Do not synchronize a new session or authorize motion here.
+        if(ch==0&&ms==0){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();}
+        Serial.printf("FLOW REJECT lease ch=%u seen=%u synced=%u estop=%u age=%lu\n",unsigned(ch),unsigned(flowLease.seen),unsigned(flowLease.synced),unsigned(flowLease.estopped),(unsigned long)(now-flowLease.last));
+        exception(16,3);return;
+    }
 #endif
     // STOP always wins, even if sequence reused.
     bool ok=false;
@@ -120,7 +126,7 @@ void handle(const uint8_t* b,size_t n){
 #endif
     }
     else if(replay.identical(seq,ch,ms)){ok=true;} // acknowledge without re-execution
-    else if(!nextSequence(replay,seq)){exception(16,3);return;}
+    else if(!nextSequence(replay,seq)){Serial.printf("FLOW REJECT sequence got=%u previous=%u\n",unsigned(seq),unsigned(replay.seq));exception(16,3);return;}
     else if(ch==CMD_CAPTURE&&ms==0&&linkSeen&&!elapsed(now,lastLink,LINK_LEASE_MS)){
         ok=camera.request(seq?seq:65536,outputs.gate.armed);
     }
@@ -136,7 +142,7 @@ void handle(const uint8_t* b,size_t n){
             uint16_t duration=0;ok=calibration.duration(uint8_t(ch-CHECK_VOLUME_BASE),ms,duration);
         }
     }
-    if(!ok){exception(16,3);return;}
+    if(!ok){Serial.printf("FLOW REJECT output ch=%u ms=%u enabled=%u armed=%u active=%u camera_ready=%u link=%u age=%lu\n",unsigned(ch),unsigned(ms),unsigned(WQ_ENABLE_CAL_PULSE),unsigned(outputs.gate.armed),unsigned(outputs.gate.channel),unsigned(camera.gate.canArm()),unsigned(linkSeen),(unsigned long)(now-lastLink));exception(16,3);return;}
     replay.save(seq,ch,ms);
 #if !WQ_ESPNOW_FLOW
     lastLink=now;
@@ -183,7 +189,7 @@ void loop(){
     // this avoids delaying OFF timing. Publish invalid if old temperature too stale.
     if(WQ_SLAVE_SENSOR_CHECK&&!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
         lastSample=now;sensorCheckRead(rtd,rtdReady,WQ_PT100_RREF);
-    }else if(WQ_ENABLE_PT100&&rtdReady&&!outputs.gate.channel&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
+    }else if(WQ_ENABLE_PT100&&rtdReady&&!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastSample,1000)){
         lastSample=now;float c=rtd.temperature(100.0f,WQ_PT100_RREF);uint8_t fault=rtd.readFault();
         temperature=(!fault&&isfinite(c)&&c>=-10&&c<=60)?uint16_t(int16_t(lroundf(c*100))):INVALID_TEMP;
         if(fault)rtd.clearFault();
