@@ -189,6 +189,16 @@ void loop(){
         if(fault)rtd.clearFault();
     }
     if(elapsed(now,lastSample,3000))temperature=INVALID_TEMP;
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+    if(const char* service=benchConsole.serviceLine()){
+        benchConsole.serviceReply=true;
+        if(!strcmp(service,"status"))Serial.printf("armed=%u ch=%u\n",unsigned(outputs.gate.armed),unsigned(outputs.gate.channel));
+        else if(!strncmp(service,"cal ",4)&&!outputs.gate.armed&&camera.gate.canArm()){
+            if(!calibration.handle(service))Serial.println("CAL ERROR syntax");
+        }else Serial.println("SERVICE REJECT busy or unsupported");
+        benchConsole.serviceReply=false;
+    }
+#endif
     const char* s=cli.read();
     if(s){
 #if WQ_ESPNOW_FLOW
