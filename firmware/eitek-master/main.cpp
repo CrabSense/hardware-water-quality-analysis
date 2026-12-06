@@ -804,6 +804,9 @@ void cleanTick(){
 }
 bool cleanCli(const char* cmd){
     uint32_t v[7]={};
+    // Inspection needs both workflows' current state, including after CLEAN FAULT.
+    // This read-only query must not be swallowed by the cleaning ownership gate.
+    if(!strcmp(cmd,"batch status")){batchStatus();return true;}
     if(!strcmp(cmd,"clean status")){cleanStatus();return true;}
     if(!strcmp(cmd,"clean reset")){
         if(assayRunning()||cleaning.active()||!cleanIdleRemote()){benchConsole.println("REJECT clean reset");return true;}
@@ -887,6 +890,78 @@ void printStatus(){
     benchConsole.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u\n",unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()));
 }
 
+void operatorStop(){
+    // Latch the active workflow as faulted so a local STOP cannot resume it.
+    if(cleaning.active())cleanFault("operator_stop");
+    else if(batch.running())batchFault("operator_stop");
+    else if(no2.active())no2Fault("operator_stop");
+    else if(no3.active())no3Fault("operator_stop");
+    else if(nh3.active())nh3Fault("operator_stop");
+    else stopAll();
+}
+
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+// UART maintenance is separate from the authenticated network command parser.
+// STOP is processed before workflow dispatch; other service commands retain their interlocks.
+bool masterServiceCli(const char* service){
+    if(!service)return false;
+    uint32_t v[2]={};
+    if(!strcmp(service,"status")){
+        benchConsole.serviceReply=true;printStatus();benchConsole.serviceReply=false;
+    }else if(!strcmp(service,"stop")||!strcmp(service,"flow estop")){
+        // Keep workflow fault events on the authenticated console for Kiosk.
+        operatorStop();Serial.println("SERVICE STOP requested");return true;
+    }else if(cleaning.active()||cleaning.step==CleanStep::Fault||batch.held()){
+        Serial.println("SERVICE REJECT workflow owns controls; stop or status only");
+    }else if(parseNumbers(service,"outpulse",v,2)){
+        // Local physical output test; never arm or pulse the remote dosing pumps.
+        bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=8&&v[0]!=6
+            &&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
+            &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
+            &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
+        if(ok){
+            ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
+            if(ok)ok=masterArm(millis())&&masterPulse(uint8_t(v[0]),uint16_t(v[1]),8,millis());
+            if(!ok)stopAll();
+        }
+        if(ok)Serial.printf("SERVICE OUT%u PULSE ACCEPTED not measured\n",unsigned(v[0]));
+        else Serial.println("SERVICE REJECT local output interlock");
+    }else if(parseNumbers(service,"prime",v,2)){
+        bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PRIME_MS
+            &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
+            &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
+        if(ok){
+            ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
+            if(ok)ok=command(0,0)&&flowReady()&&!remoteState&&!remoteChannel;
+            if(ok)ok=command(CMD_ARM,0)&&poll()&&flowReady()&&remoteState==1&&!remoteChannel;
+            if(ok)ok=command(uint16_t(PRIME_COMMAND_BASE+v[0]),uint16_t(v[1]));
+            if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}else stopAll();
+        }
+        Serial.println(ok?"SERVICE PRIME ACCEPTED not measured":"SERVICE REJECT prime interlock");
+    }else if(parseNumbers(service,"calpulse",v,2)){
+        bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
+            &&linked&&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
+            &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
+        if(ok){
+            // Refresh the peer lease after the persistent dirty journal write.
+            ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
+            if(ok)ok=command(0,0)&&flowReady()&&!remoteState&&!remoteChannel;
+            if(ok)ok=masterArm(millis())&&command(CMD_ARM,0);
+            if(ok)ok=poll()&&flowReady()&&remoteState==1&&!remoteChannel;
+            if(ok)ok=command(uint16_t(v[0]),uint16_t(v[1]));
+            if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}
+            else stopAll();
+        }
+        if(ok)Serial.println("SERVICE PULSE ACCEPTED not measured");
+        else Serial.printf("SERVICE REJECT enabled=%u link=%u sync=%u fresh=%u armed=%u local=%u remote_state=%u remote_ch=%u assay_blocked=%u storage=%u\n",
+            unsigned(WQ_ENABLE_CAL_PULSE),unsigned(linked),unsigned(flowSynced),unsigned(flowReady()),
+            unsigned(outputs.gate.armed),unsigned(outputs.gate.channel),unsigned(remoteState),unsigned(remoteChannel),
+            unsigned(assayBlocked(AssayId::None,no2,no3,nh3)),unsigned(dirtyStore.healthy()));
+    }else Serial.println("SERVICE REJECT unsupported");
+    return false;
+}
+#endif
+
 #if defined(WQ_LIGHT_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
 static_assert(WQ_LIGHT_OFF_LEVEL==LOW || WQ_LIGHT_OFF_LEVEL==HIGH,"Verify OUT8 inactive level");
 #if !defined(WQ_WIFI_TRANSPORT) || !WQ_WIFI_TRANSPORT
@@ -954,6 +1029,9 @@ void loop(){
     const uint32_t nextGeneration=benchConsole.sessionGeneration();
     if(nextGeneration!=gatewayGeneration){gatewayGeneration=nextGeneration;outputs.stop();linked=false;flowSynced=false;bus.invalidateSession();}
 #endif
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+    if(masterServiceCli(benchConsole.serviceLine()))return;
+#endif
 #if WQ_ESPNOW_DRYRUN
     if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;benchConsole.println("DRY RESUME heartbeat");}
     if(!dryPaused)
@@ -985,61 +1063,6 @@ void loop(){
         batchTick();return;
     }
     no2Tick();no3Tick();nh3Tick();
-#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
-    // Dedicated local water-only calibration; never mix UART bytes with gateway frames.
-    if(const char* service=benchConsole.serviceLine()){
-        uint32_t v[2]={};
-        if(!strcmp(service,"status")){
-            benchConsole.serviceReply=true;printStatus();benchConsole.serviceReply=false;
-        }else if(!strcmp(service,"stop")){
-            stopAll();Serial.println("SERVICE STOP requested");
-        }else if(parseNumbers(service,"outpulse",v,2)){
-            // Local physical output test; never arm or pulse the remote dosing pumps.
-            bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=8&&v[0]!=6
-                &&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
-                &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
-                &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
-            if(ok){
-                ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
-                if(ok)ok=masterArm(millis())&&masterPulse(uint8_t(v[0]),uint16_t(v[1]),8,millis());
-                if(!ok)stopAll();
-            }
-            if(ok)Serial.printf("SERVICE OUT%u PULSE ACCEPTED not measured\n",unsigned(v[0]));
-            else Serial.println("SERVICE REJECT local output interlock");
-        }else if(parseNumbers(service,"prime",v,2)){
-            bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PRIME_MS
-                &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
-                &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
-            if(ok){
-                ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
-                if(ok)ok=command(0,0)&&flowReady()&&!remoteState&&!remoteChannel;
-                if(ok)ok=command(CMD_ARM,0)&&poll()&&flowReady()&&remoteState==1&&!remoteChannel;
-                if(ok)ok=command(uint16_t(PRIME_COMMAND_BASE+v[0]),uint16_t(v[1]));
-                if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}else stopAll();
-            }
-            Serial.println(ok?"SERVICE PRIME ACCEPTED not measured":"SERVICE REJECT prime interlock");
-        }else if(parseNumbers(service,"calpulse",v,2)){
-            bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
-                &&linked&&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
-                &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
-            if(ok){
-                // Refresh the peer lease after the persistent dirty journal write.
-                ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
-                if(ok)ok=command(0,0)&&flowReady()&&!remoteState&&!remoteChannel;
-                if(ok)ok=masterArm(millis())&&command(CMD_ARM,0);
-                if(ok)ok=poll()&&flowReady()&&remoteState==1&&!remoteChannel;
-                if(ok)ok=command(uint16_t(v[0]),uint16_t(v[1]));
-                if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}
-                else stopAll();
-            }
-            if(ok)Serial.println("SERVICE PULSE ACCEPTED not measured");
-            else Serial.printf("SERVICE REJECT enabled=%u link=%u sync=%u fresh=%u armed=%u local=%u remote_state=%u remote_ch=%u assay_blocked=%u storage=%u\n",
-                unsigned(WQ_ENABLE_CAL_PULSE),unsigned(linked),unsigned(flowSynced),unsigned(flowReady()),
-                unsigned(outputs.gate.armed),unsigned(outputs.gate.channel),unsigned(remoteState),unsigned(remoteChannel),
-                unsigned(assayBlocked(AssayId::None,no2,no3,nh3)),unsigned(dirtyStore.healthy()));
-        }else Serial.println("SERVICE REJECT unsupported");
-    }
-#endif
     const char* s=cli.read();if(!s)return;
 #if WQ_ESPNOW_FLOW
     if(!strcmp(s,"flow status")){benchConsole.printf("FLOW mode=%s link=%u sync=%u local=%u remote=%u\n",WQ_FLOW_PHYSICAL?"physical":"simulation",unsigned(linked),unsigned(flowSynced),unsigned(outputs.gate.channel),unsigned(remoteChannel));return;}
@@ -1049,7 +1072,7 @@ void loop(){
     #endif
     if(gatewayCli(s)||cleanCli(s)||batchCli(s))return;
     unsigned ch=0,ms=0;uint32_t args[2]={};
-    if(!strcmp(s,"stop")){if(no2.active())no2Fault("operator_stop");else if(no3.active())no3Fault("operator_stop");else if(nh3.active())nh3Fault("operator_stop");else stopAll();benchConsole.println("STOP");}
+    if(!strcmp(s,"stop")){operatorStop();benchConsole.println("STOP");}
     else if(no2Cli(s)||no3Cli(s)||nh3Cli(s))return;
     else if(assayBlocked(AssayId::None,no2,no3,nh3)){benchConsole.println("REJECT assay owns controls; use no2/no3/nh3 status/reset");return;}
     else if(!strcmp(s,"adc scan")){

@@ -32,6 +32,8 @@ jobs:
       - run: python3 -m unittest discover -s tests -p 'test_camera*.py'
       - run: python3 -m unittest discover -s tests -p 'test_build_isolation.py'
       - run: python3 -m unittest discover -s tests -p 'test_usb_stream_abi.py'
+      - name: Firmware dispatcher recovery and local STOP regressions
+        run: python3 -m unittest discover -s tests -p 'test_firmware_dispatch.py' -v
   build:
     runs-on: ubuntu-latest
     strategy:
