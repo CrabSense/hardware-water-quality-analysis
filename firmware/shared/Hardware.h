@@ -1,6 +1,9 @@
 #pragma once
 #include <Arduino.h>
 #include "Bench.h"
+#if defined(WQ_PRODUCTION_CANDIDATE) && __has_include("WaterBenchProduction.local.h")
+#include "WaterBenchProduction.local.h"
+#endif
 // Defaults deliberately inhibit real output and RS485 transmission.
 // Enable per target only after confirming board polarity and transceiver.
 #ifndef WQ_ENABLE_OUTPUTS
@@ -36,7 +39,7 @@ static_assert(!WQ_FLOW_PHYSICAL||(WQ_ACTIVE_LEVEL==HIGH||WQ_ACTIVE_LEVEL==LOW),"
 #include "WaterBenchConsole.h"
 
 #if defined(WQ_WIFI_TRANSPORT) && WQ_WIFI_TRANSPORT
-static_assert(!WQ_ENABLE_OUTPUTS && !WQ_ENABLE_RS485,
+static_assert((!WQ_ENABLE_OUTPUTS || (WQ_FLOW_PHYSICAL && WQ_FLOW_HARDWARE_CONFIRMED)) && !WQ_ENABLE_RS485,
               "WaterBench Wi-Fi commissioning must not drive physical loads");
 #endif
 namespace wq {

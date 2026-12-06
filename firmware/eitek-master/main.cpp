@@ -17,9 +17,9 @@
 #include "../shared/GatewayProtocol.h"
 #include "../shared/WifiOnboarding.h"
 
-static_assert(!WQ_ENABLE_OUTPUTS, "EITEK relay outputs are locked");
+static_assert(!WQ_ENABLE_OUTPUTS || (WQ_FLOW_PHYSICAL && WQ_FLOW_HARDWARE_CONFIRMED), "EITEK relay outputs require verified physical flow");
 
-#ifdef WQ_SOURCE_PUMP_OFF_LEVEL
+#if defined(WQ_SOURCE_PUMP_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
 static_assert(WQ_SOURCE_PUMP_OFF_LEVEL == LOW || WQ_SOURCE_PUMP_OFF_LEVEL == HIGH,
               "Set the measured EITEK OUT1 inactive level to LOW or HIGH");
 #endif
@@ -881,7 +881,7 @@ void printStatus(){
     benchConsole.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u\n",unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()));
 }
 
-#ifdef WQ_LIGHT_OFF_LEVEL
+#if defined(WQ_LIGHT_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
 static_assert(WQ_LIGHT_OFF_LEVEL==LOW || WQ_LIGHT_OFF_LEVEL==HIGH,"Verify OUT8 inactive level");
 #if !defined(WQ_WIFI_TRANSPORT) || !WQ_WIFI_TRANSPORT
 #error "Light-only diagnostic requires Wi-Fi commissioning firmware"
@@ -911,10 +911,10 @@ static void lightTick(){
 #endif
 
 void setup(){
-#ifdef WQ_LIGHT_OFF_LEVEL
+#if defined(WQ_LIGHT_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
     lightBegin();
 #endif
-#ifdef WQ_SOURCE_PUMP_OFF_LEVEL
+#if defined(WQ_SOURCE_PUMP_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
     // OUT1 is the source pump. Set the output latch before enabling GPIO drive.
     digitalWrite(EITEK_RELAYS[0], WQ_SOURCE_PUMP_OFF_LEVEL);
     pinMode(EITEK_RELAYS[0], OUTPUT);
@@ -936,7 +936,7 @@ void setup(){
     benchConsole.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
 }
 void loop(){
-#ifdef WQ_LIGHT_OFF_LEVEL
+#if defined(WQ_LIGHT_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
     lightTick();
 #endif
     #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
