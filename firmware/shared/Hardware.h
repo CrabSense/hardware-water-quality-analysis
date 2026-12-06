@@ -4,6 +4,9 @@
 #if defined(WQ_PRODUCTION_CANDIDATE) && __has_include("WaterBenchProduction.local.h")
 #include "WaterBenchProduction.local.h"
 #endif
+#if defined(WQ_PRODUCTION_CANDIDATE) && !defined(WQ_ACTIVE_LEVEL)
+#error "Production requires the measured active level for this board; set WQ_ACTIVE_LEVEL in local build flags"
+#endif
 // Defaults deliberately inhibit real output and RS485 transmission.
 // Enable per target only after confirming board polarity and transceiver.
 #ifndef WQ_ENABLE_OUTPUTS
