@@ -880,7 +880,40 @@ void printStatus(){
     }else benchConsole.print(" tds=UNCALIBRATED_OR_INVALID");
     benchConsole.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u\n",unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()));
 }
+
+#ifdef WQ_LIGHT_OFF_LEVEL
+static_assert(WQ_LIGHT_OFF_LEVEL==LOW || WQ_LIGHT_OFF_LEVEL==HIGH,"Verify OUT8 inactive level");
+#if !defined(WQ_WIFI_TRANSPORT) || !WQ_WIFI_TRANSPORT
+#error "Light-only diagnostic requires Wi-Fi commissioning firmware"
+#endif
+static bool lightOn=false;
+static uint32_t lightSince=0;
+static void lightOff(){digitalWrite(EITEK_RELAYS[7],WQ_LIGHT_OFF_LEVEL);lightOn=false;}
+static void lightBegin(){lightOff();pinMode(EITEK_RELAYS[7],OUTPUT);}
+static void lightTick(){
+    if(lightOn && (uint32_t(millis()-lightSince)>=60000u || outputs.gate.armed || remoteChannel || assayRunning() || cleaning.active() || batch.held()))lightOff();
+    static char line[32];static unsigned n=0;static bool overflow=false;
+    for(unsigned budget=0;budget<32 && Serial.available();++budget){
+        int c=Serial.read();
+        if(c=='\r'||c=='\n'){
+            if(!overflow && n){
+                line[n]=0;
+                if(!strcmp(line,"light off"))lightOff();
+                else if(!strcmp(line,"light on") && !lightOn && !outputs.gate.armed && !remoteChannel && !assayRunning() && !cleaning.active() && !batch.held()){
+                    lightSince=millis();digitalWrite(EITEK_RELAYS[7],!WQ_LIGHT_OFF_LEVEL);lightOn=true;
+                }
+                Serial.printf("LIGHT OUT8 on=%u\n",unsigned(lightOn));
+            }
+            n=0;overflow=false;
+        }else if(n<sizeof(line)-1)line[n++]=char(c);else overflow=true;
+    }
+}
+#endif
+
 void setup(){
+#ifdef WQ_LIGHT_OFF_LEVEL
+    lightBegin();
+#endif
 #ifdef WQ_SOURCE_PUMP_OFF_LEVEL
     // OUT1 is the source pump. Set the output latch before enabling GPIO drive.
     digitalWrite(EITEK_RELAYS[0], WQ_SOURCE_PUMP_OFF_LEVEL);
@@ -903,6 +936,9 @@ void setup(){
     benchConsole.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
 }
 void loop(){
+#ifdef WQ_LIGHT_OFF_LEVEL
+    lightTick();
+#endif
     #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogTick(&outputs);
     #endif
