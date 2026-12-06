@@ -993,6 +993,19 @@ void loop(){
             benchConsole.serviceReply=true;printStatus();benchConsole.serviceReply=false;
         }else if(!strcmp(service,"stop")){
             stopAll();Serial.println("SERVICE STOP requested");
+        }else if(parseNumbers(service,"outpulse",v,2)){
+            // Local physical output test; never arm or pulse the remote dosing pumps.
+            bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=8&&v[0]!=6
+                &&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
+                &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
+                &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
+            if(ok){
+                ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
+                if(ok)ok=masterArm(millis())&&masterPulse(uint8_t(v[0]),uint16_t(v[1]),8,millis());
+                if(!ok)stopAll();
+            }
+            if(ok)Serial.printf("SERVICE OUT%u PULSE ACCEPTED not measured\n",unsigned(v[0]));
+            else Serial.println("SERVICE REJECT local output interlock");
         }else if(parseNumbers(service,"calpulse",v,2)){
             bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
                 &&linked&&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
