@@ -20,7 +20,7 @@ class BuildIsolation(unittest.TestCase):
         radio = {"eitek-espnow-readonly": "eitek-master", "slave-espnow-readonly": "esp32-slave",
                  "eitek-espnow-dryrun": "eitek-master", "slave-espnow-dryrun": "esp32-slave",
                  "eitek-espnow-flow":"eitek-master","slave-espnow-flow":"esp32-slave"}
-        self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")}, targets | set(radio) | {"eitek-gpio-bench","slave-gpio-bench","esp32-slave-sensor-check"})
+        self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")}, targets | set(radio) | {"eitek-gpio-bench","slave-gpio-bench","esp32-slave-sensor-check","eitek-espnow-sensor","slave-espnow-sensor"})
         for env, target in radio.items():
             self.assertEqual(cfg["env:" + env]["extends"], "env:" + target)
             self.assertEqual(cfg["env:" + env]["build_src_filter"].strip(), "-<*> +<" + target + "/>")
@@ -46,7 +46,7 @@ class BuildIsolation(unittest.TestCase):
         self.assertEqual(cfg["env:esp32-slave"]["extra_scripts"], "pre:tools/patch_usb_stream.py")
         self.assertEqual(cfg["env:slave-gpio-bench"]["extra_scripts"], "")
         workflow = (ROOT / ".github/workflows/firmware.yml").read_text()
-        self.assertIn("env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow, esp32-slave-sensor-check]", workflow)
+        self.assertIn("env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow, esp32-slave-sensor-check, eitek-espnow-sensor, slave-espnow-sensor]", workflow)
         self.assertNotIn("pio run -t upload", workflow)
 
     def test_default_control_flags_are_off(self):
