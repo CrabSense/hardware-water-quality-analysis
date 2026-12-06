@@ -1,4 +1,7 @@
 #pragma once
+#ifndef WQ_FLOW_PHYSICAL
+#define WQ_FLOW_PHYSICAL 0
+#endif
 #include "EspNowFrame.h"
 #include "EspNowDryRun.h"
 #include "EspNowFlow.h"
