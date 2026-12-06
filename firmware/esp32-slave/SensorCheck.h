@@ -13,8 +13,8 @@ static_assert(!WQ_SLAVE_SENSOR_CHECK||(!WQ_ENABLE_OUTPUTS&&!WQ_ENABLE_RS485&&!WQ
     "Sensor commissioning is local-only and must not drive outputs or use radio");
 #if WQ_WIFI_SENSOR_RAW
 static_assert(WQ_WIFI_TRANSPORT&&!WQ_WIFI_MASTER&&!WQ_SLAVE_SENSOR_CHECK&&
-    !WQ_ENABLE_OUTPUTS&&!WQ_ENABLE_RS485&&!WQ_ESPNOW_READONLY&&!WQ_ESPNOW_FLOW,
-    "Wi-Fi RAW sensors require the read-only slave");
+    !WQ_ENABLE_RS485&&((!WQ_ENABLE_OUTPUTS&&!WQ_ESPNOW_READONLY&&!WQ_ESPNOW_FLOW)||(WQ_FLOW_PHYSICAL&&WQ_FLOW_HARDWARE_CONFIRMED)),
+    "Wi-Fi RAW sensors require isolated commissioning or verified physical flow");
 #endif
 namespace wq {
 constexpr uint8_t PH_ADC_PIN=SLAVE_PH_ADC, TDS_ADC_PIN=SLAVE_TDS_ADC;

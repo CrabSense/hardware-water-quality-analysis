@@ -49,6 +49,8 @@ jobs:
           key: pio-${{ runner.os }}-${{ matrix.env }}-${{ hashFiles('platformio.ini') }}
       - run: pip install platformio==6.1.18
       - run: pio run -e ${{ matrix.env }}
+        env:
+          PLATFORMIO_BUILD_FLAGS: ${{ contains(matrix.env, '-production') && '-DWQ_ACTIVE_LEVEL=HIGH -DWQ_FLOW_HARDWARE_CONFIRMED=1' || '' }}
 
   light-build:
     runs-on: ubuntu-latest

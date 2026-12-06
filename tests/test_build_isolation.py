@@ -24,7 +24,7 @@ class BuildIsolation(unittest.TestCase):
         self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")},
                          targets | set(radio) | set(onboarding) |
                          {"eitek-gpio-bench", "slave-gpio-bench", "esp32-slave-sensor-check",
-                          "eitek-espnow-sensor", "slave-espnow-sensor"})
+                          "eitek-espnow-sensor", "slave-espnow-sensor", "eitek-production", "slave-production"})
         for env, parent in {"eitek-espnow-sensor": "eitek-espnow-readonly",
                             "slave-espnow-sensor": "slave-espnow-readonly"}.items():
             section = cfg["env:" + env]
@@ -69,8 +69,17 @@ class BuildIsolation(unittest.TestCase):
         self.assertNotIn("pio run -t upload", workflow)
 
     def test_default_control_flags_are_off(self):
-        config = (ROOT / "platformio.ini").read_text()
-        self.assertIsNone(re.search(r"-D\s*WQ_ENABLE_[A-Z0-9_]+(?:\s|=|$)", config))
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read(ROOT / "platformio.ini")
+        for section in cfg.sections():
+            flags = cfg[section].get("build_flags", "")
+            if section in ("env:eitek-production", "env:slave-production"):
+                self.assertIn("-DWQ_FLOW_PHYSICAL=1", flags)
+                self.assertIn("-DWQ_ENABLE_OUTPUTS=1", flags)
+                self.assertNotIn("WQ_FLOW_HARDWARE_CONFIRMED", flags)
+                self.assertNotIn("WQ_ACTIVE_LEVEL", flags)
+            else:
+                self.assertIsNone(re.search(r"-D\s*WQ_ENABLE_[A-Z0-9_]+(?:\s|=|$)", flags))
         for path, names in {
             "firmware/shared/Hardware.h": ["OUTPUTS", "RS485"],
             "firmware/eitek-master/main.cpp": [
