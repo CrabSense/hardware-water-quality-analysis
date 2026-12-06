@@ -6,6 +6,8 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <freertos/stream_buffer.h>
+#include <freertos/semphr.h>
+#include "WifiRecoveryPolicy.h"
 #include <atomic>
 #include <time.h>
 #include "WaterBenchWifiConfig.h"
@@ -17,23 +19,38 @@
 #endif
 
 namespace wq {
-// Network I/O runs outside the controller loop. A lost active session is
-// latched until reset, so buffered bytes cannot become commands in a new session.
+// Commissioning only: reconnect transport, but latch command restrictions after loss.
+// No physical outputs or RS485 are allowed by Hardware.h.
 class WaterBenchNetworkConsole : public Print {
     StreamBufferHandle_t incoming=nullptr, outgoing=nullptr;
-    std::atomic<bool> active{false}, failed{false};
+    std::atomic<bool> active{false}, failed{false}, inspection{false};
+    std::atomic<uint32_t> generation{0};
+    std::atomic<bool> overflow{false};
+    SemaphoreHandle_t buffers=nullptr;
+    void resetSession() {
+        xSemaphoreTake(buffers,portMAX_DELAY);
+        if(active.exchange(false)) inspection.store(true);
+        ++generation; overflow.store(false);
+        xStreamBufferReset(incoming); xStreamBufferReset(outgoing);
+        xSemaphoreGive(buffers);
+    }
     char hello[85]{};
 
     static void task(void* self) { static_cast<WaterBenchNetworkConsole*>(self)->run(); }
 
     void run() {
-        uint32_t lastDiagnostic=millis()-5000;
+        uint32_t lastDiagnostic=millis()-5000, lastNtpRetry=millis();
         while (!failed.load()) {
             if (WiFi.status()!=WL_CONNECTED || time(nullptr)<1704067200) {
                 if (uint32_t(millis()-lastDiagnostic)>=5000) {
                     Serial.printf("WB WIFI wait status=%d ip=%s clock=%s\n",int(WiFi.status()),
                                   WiFi.localIP().toString().c_str(),time(nullptr)<1704067200?"waiting":"ready");
                     lastDiagnostic=millis();
+                }
+                if(WiFi.status()==WL_CONNECTED && uint32_t(millis()-lastNtpRetry)>=30000) {
+                    lastNtpRetry=millis();
+                    configTime(0,0,WQ_WIFI_NTP_SERVER);
+                    Serial.println("WB WIFI NTP retry");
                 }
                 vTaskDelay(pdMS_TO_TICKS(250));
                 continue;
@@ -52,7 +69,8 @@ class WaterBenchNetworkConsole : public Print {
                               WiFi.localIP().toString().c_str(),result,detail);
             }
             client.stop();
-            if (active.exchange(false)) failed.store(true);
+            resetSession();
+            Serial.printf("WB WIFI session closed; inspection=%u; retrying\n",unsigned(inspection.load()));
             if (!failed.load()) vTaskDelay(pdMS_TO_TICKS(2000));
         }
         vTaskDelete(nullptr);
@@ -64,7 +82,7 @@ class WaterBenchNetworkConsole : public Print {
         bool pongPending=false, outputAtBoundary=true;
         uint32_t last=millis();
         uint8_t chunk[1024];
-        while (client.connected() && !failed.load()) {
+        while (client.connected() && !failed.load() && !overflow.load()) {
             for (unsigned budget=0;budget<512 && client.available();++budget) {
                 const int byte=client.read();
                 if (byte<0) return;
@@ -74,14 +92,22 @@ class WaterBenchNetworkConsole : public Print {
                     if (!active.load()) {
                         if (strcmp(line,"WB READY")) return;
                         active.store(true);
+                        Serial.printf("WB WIFI session ready; inspection=%u\n",unsigned(inspection.load()));
                         last=millis();
                     } else if (!strcmp(line,"WB PING")) {
                         pongPending=true;
                         last=millis();
                     } else {
+                        if (!wifiCommandAllowedAfterLoss(inspection.load(),line)) {
+                            Serial.println("WB WIFI command blocked pending inspection/reset");
+                            used=0; last=millis(); continue;
+                        }
                         line[used]='\n';
-                        if (xStreamBufferSpacesAvailable(incoming)<used+1 ||
-                            xStreamBufferSend(incoming,line,used+1,0)!=used+1) return;
+                        xSemaphoreTake(buffers,portMAX_DELAY);
+                        const bool queued=xStreamBufferSpacesAvailable(incoming)>=used+1 &&
+                            xStreamBufferSend(incoming,line,used+1,0)==used+1;
+                        xSemaphoreGive(buffers);
+                        if(!queued) return;
                         last=millis();
                     }
                     used=0;
@@ -91,7 +117,9 @@ class WaterBenchNetworkConsole : public Print {
                 }
             }
             if (active.load()) {
+                xSemaphoreTake(buffers,portMAX_DELAY);
                 size_t count=xStreamBufferReceive(outgoing,chunk,sizeof(chunk),0);
+                xSemaphoreGive(buffers);
                 if (count) {
                     if (client.write(chunk,count)!=count) return;
                     outputAtBoundary=chunk[count-1]=='\n';
@@ -110,19 +138,25 @@ public:
     void begin(unsigned long baud) { Serial.begin(baud); }
     void start() {
         if (!*WQ_WIFI_TRANSPORT_HOST || strlen(WQ_WIFI_TRANSPORT_KEY)!=64 || !*WQ_KIOSK_CA_PEM) return;
+        buffers=xSemaphoreCreateMutex();
         incoming=xStreamBufferCreate(1024,1);
         outgoing=xStreamBufferCreate(8192,1);
         snprintf(hello,sizeof(hello),"WB1 %012llx %s\n",
                  (unsigned long long)(ESP.getEfuseMac()&0xffffffffffffULL),WQ_WIFI_TRANSPORT_KEY);
-        if (!incoming || !outgoing || xTaskCreate(task,"wb-console",8192,this,1,nullptr)!=pdPASS)
+        if (!buffers || !incoming || !outgoing || xTaskCreate(task,"wb-console",8192,this,1,nullptr)!=pdPASS)
             failed.store(true);
     }
 
     bool lost() const { return failed.load(); }
+    uint32_t sessionGeneration() const { return generation.load(); }
     int available() { return active.load() && !failed.load() ? xStreamBufferBytesAvailable(incoming) : 0; }
     int read() {
+        if(!buffers) return -1;
         uint8_t byte;
-        return available() && xStreamBufferReceive(incoming,&byte,1,0)==1 ? byte : -1;
+        xSemaphoreTake(buffers,portMAX_DELAY);
+        bool ok=active.load() && !failed.load() && xStreamBufferReceive(incoming,&byte,1,0)==1;
+        xSemaphoreGive(buffers);
+        return ok ? byte : -1;
     }
     int availableForWrite() override {
         return active.load() && !failed.load() ? xStreamBufferSpacesAvailable(outgoing) : 0;
@@ -131,10 +165,13 @@ public:
     size_t write(const uint8_t* data,size_t size) override {
         if (!active.load()) return Serial.write(data,size);
         if (failed.load()) return 0;
-        if (size<=xStreamBufferSpacesAvailable(outgoing) &&
-            xStreamBufferSend(outgoing,data,size,0)==size) return size;
-        failed.store(true);
-        return 0;
+        xSemaphoreTake(buffers,portMAX_DELAY);
+        const bool ok=active.load() && size<=xStreamBufferSpacesAvailable(outgoing) &&
+            xStreamBufferSend(outgoing,data,size,0)==size;
+        xSemaphoreGive(buffers);
+        // Overflow ends this session; do not permanently disable diagnostics.
+        if(!ok && active.load()) { inspection.store(true); overflow.store(true); }
+        return ok ? size : 0;
     }
 };
 inline WaterBenchNetworkConsole& networkConsole() {

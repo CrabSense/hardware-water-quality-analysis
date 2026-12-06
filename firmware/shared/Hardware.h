@@ -98,10 +98,21 @@ public:
 };
 class Line {
     char b[160];size_t n=0;bool bad=false;
+#if defined(WQ_WIFI_TRANSPORT) && WQ_WIFI_TRANSPORT
+    uint32_t generation=0;
+#endif
 public:
     const char* read(){
         for(unsigned budget=0;budget<80&&benchConsole.available();++budget){
-            char c=char(benchConsole.read());
+            #if defined(WQ_WIFI_TRANSPORT) && WQ_WIFI_TRANSPORT
+            const auto before=benchConsole.sessionGeneration();
+            if(generation!=before){generation=before;n=0;bad=false;}
+#endif
+            const int value=benchConsole.read();if(value<0)break;
+#if defined(WQ_WIFI_TRANSPORT) && WQ_WIFI_TRANSPORT
+            if(before!=benchConsole.sessionGeneration()){n=0;bad=false;continue;}
+#endif
+            char c=char(value);
             if(c=='\r'||c=='\n'){if(bad){bad=false;n=0;continue;}if(!n)continue;b[n]=0;n=0;return b;}
             if(n<sizeof(b)-1)b[n++]=c;else bad=true;
         }
