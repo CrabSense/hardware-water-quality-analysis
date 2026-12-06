@@ -163,7 +163,7 @@ void loop(){
     uint8_t buf[64];size_t n=bus.receive(buf);if(n)handle(buf,n);
 #if WQ_WIFI_SENSOR_RAW
     static uint32_t lastWifiSensorSample=0;
-    if(camera.gate.canArm()&&elapsed(now,lastWifiSensorSample,1000)){
+    if(!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastWifiSensorSample,1000)){
         lastWifiSensorSample=now;
         sendWifiSensorRaw();
     }

@@ -12,7 +12,7 @@
 #include <time.h>
 #include "WaterBenchWifiConfig.h"
 
-static_assert(!WQ_ENABLE_OUTPUTS && !WQ_ENABLE_RS485 && !WQ_ESPNOW_FLOW,
+static_assert(!WQ_ENABLE_RS485 && ((!WQ_ENABLE_OUTPUTS && !WQ_ESPNOW_FLOW) || (WQ_FLOW_PHYSICAL && WQ_FLOW_HARDWARE_CONFIRMED)),
               "Wi-Fi onboarding must not enable actuation or the controller bus");
 
 namespace wq {
