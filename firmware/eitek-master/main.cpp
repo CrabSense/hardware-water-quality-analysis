@@ -999,7 +999,11 @@ void loop(){
                 if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}
                 else stopAll();
             }
-            Serial.println(ok?"SERVICE PULSE ACCEPTED not measured":"SERVICE REJECT");
+            if(ok)Serial.println("SERVICE PULSE ACCEPTED not measured");
+            else Serial.printf("SERVICE REJECT enabled=%u link=%u sync=%u fresh=%u armed=%u local=%u remote_state=%u remote_ch=%u assay_blocked=%u storage=%u\n",
+                unsigned(WQ_ENABLE_CAL_PULSE),unsigned(linked),unsigned(flowSynced),unsigned(flowReady()),
+                unsigned(outputs.gate.armed),unsigned(outputs.gate.channel),unsigned(remoteState),unsigned(remoteChannel),
+                unsigned(assayBlocked(AssayId::None,no2,no3,nh3)),unsigned(dirtyStore.healthy()));
         }else Serial.println("SERVICE REJECT unsupported");
     }
 #endif
