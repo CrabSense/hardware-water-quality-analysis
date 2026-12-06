@@ -23,7 +23,15 @@ class BuildIsolation(unittest.TestCase):
         onboarding = {"eitek-wifi-onboarding": "eitek-master", "slave-wifi-onboarding": "esp32-slave"}
         self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")},
                          targets | set(radio) | set(onboarding) |
-                         {"eitek-gpio-bench", "slave-gpio-bench", "esp32-slave-sensor-check"})
+                         {"eitek-gpio-bench", "slave-gpio-bench", "esp32-slave-sensor-check",
+                          "eitek-espnow-sensor", "slave-espnow-sensor"})
+        for env, parent in {"eitek-espnow-sensor": "eitek-espnow-readonly",
+                            "slave-espnow-sensor": "slave-espnow-readonly"}.items():
+            section = cfg["env:" + env]
+            self.assertEqual(section["extends"], "env:" + parent)
+            self.assertEqual(section["build_src_filter"], "-<*> +<sensor-radio/>")
+            self.assertIn("-DWQ_SENSOR_RADIO=1", section["build_flags"])
+            self.assertNotIn("WQ_ENABLE_", section["build_flags"])
         for env, parent in onboarding.items():
             section = cfg["env:" + env]
             self.assertEqual(section["extends"], "env:" + parent)

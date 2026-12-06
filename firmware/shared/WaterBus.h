@@ -120,7 +120,7 @@ public:
     void send(const uint8_t* data,size_t n){
         if(!ready)return;
         if(WQ_ESPNOW_MASTER){
-            if(!radioRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))&&!(WQ_ESPNOW_FLOW&&flowRequest(data,n))){benchConsole.println("ESPNOW REJECT write");return;}
+            if(!secureReadRequest(data,n)&&!(WQ_ESPNOW_DRYRUN&&dryRequest(data,n))&&!(WQ_ESPNOW_FLOW&&flowRequest(data,n))){benchConsole.println("ESPNOW REJECT write");return;}
             if(phase!=Idle)fail();
             if(++sequence==0){randomNonce(masterSession);++sequence;}
             ++sent;started=millis();pollLength=uint8_t(n);memcpy(pollData,data,n);
@@ -128,7 +128,7 @@ public:
             memcpy(current.session,masterSession,16);current.kind=HELLO;
             phase=AwaitChallenge;
             if(!transmit(current))fail();
-        }else if(phase==ReplyDue&&((current.kind==READ_REQUEST&&radioResponse(data,n))||
+        }else if(phase==ReplyDue&&((current.kind==READ_REQUEST&&secureReadResponse(data,n))||
                    ((WQ_ESPNOW_DRYRUN||WQ_ESPNOW_FLOW)&&current.kind==DRY_REQUEST&&dryResponse(data,n)))){
             phase=Idle;
             current.kind=current.kind==DRY_REQUEST?DRY_RESPONSE:READ_RESPONSE;current.length=uint8_t(n);
