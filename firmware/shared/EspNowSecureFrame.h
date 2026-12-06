@@ -1,4 +1,7 @@
 #pragma once
+#ifndef WQ_FLOW_PHYSICAL
+#define WQ_FLOW_PHYSICAL 0
+#endif
 #include "EspNowFrame.h"
 #include "EspNowDryRun.h"
 #include "EspNowFlow.h"
@@ -24,8 +27,8 @@ inline bool nonzero(const uint8_t* p,size_t n){
 inline bool constantEqual(const uint8_t* a,const uint8_t* b,size_t n){
     uint8_t diff=0;for(size_t i=0;i<n;++i)diff|=a[i]^b[i];return diff==0;
 }
-inline bool secureReadRequest(const uint8_t* p,size_t n){return WQ_SENSOR_RADIO?sensorRequest(p,n):radioRequest(p,n);}
-inline bool secureReadResponse(const uint8_t* p,size_t n){return WQ_SENSOR_RADIO?sensorResponse(p,n):radioResponse(p,n);}
+inline bool secureReadRequest(const uint8_t* p,size_t n){return WQ_SENSOR_RADIO?sensorRequest(p,n):radioRequest(p,n) || (WQ_FLOW_PHYSICAL&&n==8&&p[0]==UNIT&&p[1]==3&&word(p+2)==0&&word(p+4)==10&&valid(p,n));}
+inline bool secureReadResponse(const uint8_t* p,size_t n){return WQ_SENSOR_RADIO?sensorResponse(p,n):radioResponse(p,n) || (WQ_FLOW_PHYSICAL&&n==25&&p[0]==UNIT&&p[1]==3&&p[2]==20&&valid(p,n));}
 inline bool secureShape(const SecureFrame& f,bool dry=false,bool flow=false,bool physical=false){
     if(WQ_SENSOR_RADIO&&(dry||flow||physical))return false;
     if(f.magic!=modeMagic(flow,physical)||!f.sequence||!nonzero(f.session,16)||f.reserved[0]||f.reserved[1]||f.length>64)return false;

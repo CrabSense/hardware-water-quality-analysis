@@ -55,7 +55,7 @@ void exception(uint8_t fn,uint8_t code){uint8_t r[5]={UNIT,uint8_t(fn|0x80),code
 void handle(const uint8_t* b,size_t n){
     if(!valid(b,n)||b[0]!=UNIT)return;
     if(b[1]==3){
-        if(n!=8||word(b+2)!=0||word(b+4)!=8){exception(3,2);return;}
+        if(n!=8||word(b+2)!=0||(word(b+4)!=8 && !(WQ_FLOW_PHYSICAL&&word(b+4)==10))){exception(3,2);return;}
         tickLoads(millis());lastLink=millis();linkSeen=true;
 #if WQ_ESPNOW_FLOW
         if(flowLease.poll(bus.peerSession(),lastLink)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();}
@@ -65,7 +65,8 @@ void handle(const uint8_t* b,size_t n){
         dryRun.poll(bus.peerSession(),millis());
         if(wasSynced&&!dryRun.synced)dryStatus("SESSION_RESET");
 #endif
-        uint8_t r[21]={UNIT,3,16};
+        const bool extended=word(b+4)==10;
+        uint8_t r[25]={UNIT,3,uint8_t(extended?20:16)};
         put(r+3,camera.gate.state(outputs.gate));
         put(r+5,outputs.gate.channel);put(r+7,temperature);put(r+9,replay.seen?replay.seq:0);
         put(r+11,calibration.mask()
@@ -74,7 +75,17 @@ void handle(const uint8_t* b,size_t n){
 #endif
         );put(r+13,DOSING_PROTOCOL);
         put(r+15,receipt.sequence);put(r+17,receipt.result);
-        bus.send(r,seal(r,19));return;
+        if(extended){
+#if WQ_WIFI_SENSOR_RAW
+            const float ph=(!outputs.gate.armed&&camera.gate.canArm())?sensorPinMillivolts(PH_ADC_PIN):NAN;
+            const float tds=(!outputs.gate.armed&&camera.gate.canArm())?sensorPinMillivolts(TDS_ADC_PIN):NAN;
+            put(r+19,isfinite(ph)?uint16_t(ph):0xffff);
+            put(r+21,isfinite(tds)?uint16_t(tds):0xffff);
+#else
+            put(r+19,0xffff);put(r+21,0xffff);
+#endif
+        }
+        bus.send(r,seal(r,extended?23:19));return;
     }
 #if WQ_ESPNOW_DRYRUN
     // All radio writes terminate here. Never fall through to physical commands.

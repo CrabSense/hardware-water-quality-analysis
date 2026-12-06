@@ -100,12 +100,13 @@ bool transact(uint8_t* req,size_t n,uint8_t* res,size_t& rn,bool dry=false){
     return false;
 }
 bool poll(){
-    uint8_t req[8]={UNIT,3,0,0,0,8};uint8_t res[64];size_t n=0;
-    if(!transact(req,seal(req,6),res,n)||n!=21||res[2]!=16||word(res+13)!=DOSING_PROTOCOL){
+    uint8_t req[8]={UNIT,3,0,0,0,uint8_t(WQ_FLOW_PHYSICAL?10:8)};uint8_t res[64];size_t n=0;
+    if(!transact(req,seal(req,6),res,n)||n!=(WQ_FLOW_PHYSICAL?25:21)||res[2]!=(WQ_FLOW_PHYSICAL?20:16)||word(res+13)!=DOSING_PROTOCOL){
 #if WQ_ESPNOW_FLOW
         if(linked&&flowSynced&&(outputs.gate.armed||remoteState==1||remoteState==2)){bus.invalidateSession();flowSynced=false;}
 #endif
-        linked=false;calMask=0;return false;}
+        linked=false;calMask=0;if(WQ_FLOW_PHYSICAL)adc1=adc2=NAN;return false;}
+    if(WQ_FLOW_PHYSICAL){adc1=word(res+19)==0xffff?NAN:word(res+19)/1000.0f;adc2=word(res+21)==0xffff?NAN:word(res+21)/1000.0f;}
     receiptSeq=word(res+15);receiptResult=word(res+17);calMask=word(res+11)&0x7f;remoteState=word(res+3);remoteChannel=word(res+5);remoteTemp=static_cast<int16_t>(word(res+7));
     #if WQ_ESPNOW_FLOW
     const bool wasSynced=flowSynced;
@@ -430,6 +431,7 @@ void nh3NewSession(){
     nh3Evidence=SampleEvidence{};
 }
 float nh3ReadPh(){
+    if(WQ_FLOW_PHYSICAL){if(!poll()||!isfinite(adc1)||WQ_ADC1_SCALE<=0||WQ_PH_SLOPE==0)return NAN;return adc1*WQ_ADC1_SCALE*WQ_PH_SLOPE+WQ_PH_OFFSET;}
     if(!adcReady||WQ_ADC1_SCALE<=0||WQ_PH_SLOPE==0)return NAN;
     Wire.beginTransmission(WQ_ADS_ADDRESS);if(Wire.endTransmission()!=0)return NAN;
     ads.startADCReading(ADS1X15_REG_CONFIG_MUX_SINGLE_0,false);
@@ -870,7 +872,7 @@ bool gatewayCli(const char* line){
 void printStatus(){
     benchConsole.printf("link=%d local=%u armed=%d slave_state=%u slave_ch=%u temp_c=",linked,outputs.gate.channel,outputs.gate.armed,remoteState,remoteChannel);
     if(linked&&uint16_t(remoteTemp)!=INVALID_TEMP)benchConsole.printf("%.2f",remoteTemp/100.0f);else benchConsole.print("INVALID");
-    benchConsole.printf(" ads1_pin_v=%.4f ads2_pin_v=%.4f",adc1,adc2);
+    benchConsole.printf(WQ_FLOW_PHYSICAL?" slave_gpio1_v=%.4f slave_gpio2_v=%.4f":" ads1_pin_v=%.4f ads2_pin_v=%.4f",adc1,adc2);
     float ph=(adc1*WQ_ADC1_SCALE)*WQ_PH_SLOPE+WQ_PH_OFFSET;
     if(WQ_ADC1_SCALE>0&&WQ_PH_SLOPE!=0&&isfinite(ph)&&ph>=0&&ph<=14)benchConsole.printf(" ph=%.3f",ph);else benchConsole.print(" ph=UNCALIBRATED_OR_INVALID");
     if(WQ_ADC2_SCALE>0&&WQ_TDS_FACTOR>0&&linked&&uint16_t(remoteTemp)!=INVALID_TEMP){
@@ -919,8 +921,8 @@ void setup(){
     digitalWrite(EITEK_RELAYS[0], WQ_SOURCE_PUMP_OFF_LEVEL);
     pinMode(EITEK_RELAYS[0], OUTPUT);
 #endif
-    outputs.begin();benchConsole.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();Wire.begin(9,8);Wire.setTimeOut(25);
-    adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);if(adcReady)ads.setGain(GAIN_TWOTHIRDS);
+    outputs.begin();benchConsole.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();if(!WQ_FLOW_PHYSICAL){Wire.begin(9,8);Wire.setTimeOut(25);
+    adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);if(adcReady)ads.setGain(GAIN_TWOTHIRDS);}
     bus.begin(18,17);
 #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogBegin();
