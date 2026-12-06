@@ -9,6 +9,7 @@ inline bool flowRequest(const uint8_t* p,size_t n){
     const uint16_t ch=word(p+9),v=word(p+11);
     if(ch==0||ch==CMD_ARM||ch==CMD_CAPTURE)return v==0;
     if(ch>=1&&ch<=7)return v>=CAL_MIN_MS&&v<=MAX_PULSE_MS;
+    if(ch>PRIME_COMMAND_BASE&&ch<=PRIME_COMMAND_BASE+7)return v>=CAL_MIN_MS&&v<=MAX_PRIME_MS;
     if((ch>VOLUME_COMMAND_BASE&&ch<=VOLUME_COMMAND_BASE+7)||(ch>CHECK_VOLUME_BASE&&ch<=CHECK_VOLUME_BASE+7))return v>0;
     return false;
 }
