@@ -943,6 +943,11 @@ void loop(){
     benchWatchdogTick(&outputs);
     #endif
     uint32_t now=millis();outputs.tick(now);
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL
+    static uint32_t gatewayGeneration=benchConsole.sessionGeneration();
+    const uint32_t nextGeneration=benchConsole.sessionGeneration();
+    if(nextGeneration!=gatewayGeneration){gatewayGeneration=nextGeneration;outputs.stop();linked=false;flowSynced=false;bus.invalidateSession();}
+#endif
 #if WQ_ESPNOW_DRYRUN
     if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;benchConsole.println("DRY RESUME heartbeat");}
     if(!dryPaused)

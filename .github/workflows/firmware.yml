@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow, esp32-slave-sensor-check, eitek-wifi-onboarding, slave-wifi-onboarding, eitek-espnow-sensor, slave-espnow-sensor]
+        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow, esp32-slave-sensor-check, eitek-wifi-onboarding, slave-wifi-onboarding, eitek-espnow-sensor, slave-espnow-sensor, eitek-production, slave-production]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
