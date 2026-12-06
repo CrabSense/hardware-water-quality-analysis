@@ -98,7 +98,7 @@ class WaterBenchNetworkConsole : public Print {
                         pongPending=true;
                         last=millis();
                     } else {
-                        if (!wifiCommandAllowedAfterLoss(inspection.load(),line)) {
+                        if (!wifiCommandAllowedAfterLoss(inspection.load(),line, WQ_WIFI_MASTER==0)) {
                             Serial.println("WB WIFI command blocked pending inspection/reset");
                             used=0; last=millis(); continue;
                         }
