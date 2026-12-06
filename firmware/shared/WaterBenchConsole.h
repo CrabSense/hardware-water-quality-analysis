@@ -10,6 +10,7 @@
 #include "WifiRecoveryPolicy.h"
 #include <atomic>
 #include <time.h>
+#include <esp_system.h>
 #include "WaterBenchWifiConfig.h"
 
 #ifndef WQ_WIFI_TRANSPORT_HOST
@@ -39,6 +40,7 @@ class WaterBenchNetworkConsole : public Print {
     static void task(void* self) { static_cast<WaterBenchNetworkConsole*>(self)->run(); }
 
     void run() {
+        Serial.printf("WB BOOT reset=%d heap=%u\n",int(esp_reset_reason()),unsigned(ESP.getFreeHeap()));
         uint32_t lastDiagnostic=millis()-5000, lastNtpRetry=millis();
         while (!failed.load()) {
             if (WiFi.status()!=WL_CONNECTED || time(nullptr)<1704067200) {
@@ -70,7 +72,7 @@ class WaterBenchNetworkConsole : public Print {
             }
             client.stop();
             resetSession();
-            Serial.printf("WB WIFI session closed; inspection=%u; retrying\n",unsigned(inspection.load()));
+            Serial.printf("WB WIFI session closed; inspection=%u generation=%lu uptime=%lu heap=%u RSSI=%d; retrying\n",unsigned(inspection.load()),(unsigned long)generation.load(),(unsigned long)millis(),unsigned(ESP.getFreeHeap()),WiFi.RSSI());
             if (!failed.load()) vTaskDelay(pdMS_TO_TICKS(2000));
         }
         vTaskDelete(nullptr);
