@@ -49,3 +49,18 @@ jobs:
           key: pio-${{ runner.os }}-${{ matrix.env }}-${{ hashFiles('platformio.ini') }}
       - run: pip install platformio==6.1.18
       - run: pio run -e ${{ matrix.env }}
+
+  light-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        polarity: [HIGH, LOW]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio==6.1.18
+      - run: pio run -e eitek-wifi-onboarding
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DWQ_LIGHT_OFF_LEVEL=${{ matrix.polarity }}
