@@ -149,6 +149,20 @@ public:
             failed.store(true);
     }
 
+    // Local service input is isolated from the authenticated network line parser.
+    const char* serviceLine() {
+        static char line[128]; static size_t used=0; static bool overflowed=false;
+        for(unsigned budget=0;budget<128 && Serial.available();++budget){
+            int c=Serial.read();
+            if(c=='\r'||c=='\n'){
+                if(!overflowed && used){line[used]=0;used=0;return line;}
+                used=0;overflowed=false;
+            }else if(c>=32&&c<=126&&used<sizeof(line)-1&&!overflowed)line[used++]=char(c);
+            else overflowed=true;
+        }
+        return nullptr;
+    }
+    bool serviceReply=false;
     bool lost() const { return failed.load(); }
     uint32_t sessionGeneration() const { return generation.load(); }
     int available() { return active.load() && !failed.load() ? xStreamBufferBytesAvailable(incoming) : 0; }
@@ -165,7 +179,7 @@ public:
     }
     size_t write(uint8_t byte) override { return write(&byte,1); }
     size_t write(const uint8_t* data,size_t size) override {
-        if (!active.load()) return Serial.write(data,size);
+        if (serviceReply || !active.load()) return Serial.write(data,size);
         if (failed.load()) return 0;
         xSemaphoreTake(buffers,portMAX_DELAY);
         const bool ok=active.load() && size<=xStreamBufferSpacesAvailable(outgoing) &&

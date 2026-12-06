@@ -981,6 +981,28 @@ void loop(){
         batchTick();return;
     }
     no2Tick();no3Tick();nh3Tick();
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+    // Dedicated local water-only calibration; never mix UART bytes with gateway frames.
+    if(const char* service=benchConsole.serviceLine()){
+        uint32_t v[2]={};
+        if(!strcmp(service,"status")){
+            benchConsole.serviceReply=true;printStatus();benchConsole.serviceReply=false;
+        }else if(!strcmp(service,"stop")){
+            stopAll();Serial.println("SERVICE STOP requested");
+        }else if(parseNumbers(service,"calpulse",v,2)){
+            bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=7&&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
+                &&linked&&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
+                &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
+            if(ok){
+                ok=masterArm(millis())&&command(CMD_ARM,0);
+                if(ok)ok=command(uint16_t(v[0]),uint16_t(v[1]));
+                if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}
+                else stopAll();
+            }
+            Serial.println(ok?"SERVICE PULSE ACCEPTED not measured":"SERVICE REJECT");
+        }else Serial.println("SERVICE REJECT unsupported");
+    }
+#endif
     const char* s=cli.read();if(!s)return;
 #if WQ_ESPNOW_FLOW
     if(!strcmp(s,"flow status")){benchConsole.printf("FLOW mode=%s link=%u sync=%u local=%u remote=%u\n",WQ_FLOW_PHYSICAL?"physical":"simulation",unsigned(linked),unsigned(flowSynced),unsigned(outputs.gate.channel),unsigned(remoteChannel));return;}
