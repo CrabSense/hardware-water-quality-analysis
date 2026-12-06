@@ -7,6 +7,10 @@ int main(){
     assert(req(0,0)&&req(CMD_ARM,0)&&req(CMD_CAPTURE,0));
     assert(req(7,250)&&req(VOLUME_COMMAND_BASE+7,200)&&req(CHECK_VOLUME_BASE+1,100));
     assert(!req(8,250)&&!req(1,249)&&!req(CMD_CAPTURE,1)&&!req(VOLUME_COMMAND_BASE+8,200));
+    assert(req(PRIME_COMMAND_BASE+1,60000)&&req(PRIME_COMMAND_BASE+7,250));
+    assert(!req(PRIME_COMMAND_BASE+1,60001)&&!req(PRIME_COMMAND_BASE+8,60000)&&!req(PRIME_COMMAND_BASE+1,249));
+    assert(!req(1,60000));
+    Gate pump;pump.arm(0);assert(pump.prime(1,60000,1));pump.tick(30001);assert(pump.channel==1);pump.tick(60001);assert(!pump.channel&&!pump.armed);
     assert(req(VOLUME_COMMAND_BASE+1,100));
     SecureFrame hello{};hello.magic=FLOW_SIM_MAGIC;hello.sequence=1;hello.session[0]=1;hello.kind=HELLO;
     uint8_t a[16]={1},b[16]={2};
