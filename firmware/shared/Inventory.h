@@ -38,12 +38,12 @@ inline bool portJson(String* out, bool& first, const char* id, const char* kind,
 inline bool inventoryJson(String& out, bool master, bool cameraSupported) {
     out = "";
     if (WQ_FLOW_SIMULATED) return false;
-    char head[256];
+    char head[320];
     const int wrote = snprintf(head, sizeof(head),
-        "{\"schemaVersion\":1,\"revision\":2,\"board\":\"%s\",\"role\":\"%s\",\"hardwareId\":\"%012llx\",\"outputsEnabled\":%s,\"rs485Enabled\":%s,\"cameraSupported\":%s,\"ports\":[",
+        "{\"schemaVersion\":1,\"revision\":2,\"board\":\"%s\",\"role\":\"%s\",\"hardwareId\":\"%012llx\",\"outputsEnabled\":%s,\"rs485Enabled\":%s,\"espNowFlowEnabled\":%s,\"cameraSupported\":%s,\"ports\":[",
         master ? "EITEK-WERS3-8IO-4AI" : "ESP32-S3-N16R8", master ? "master" : "slave",
         (unsigned long long)(ESP.getEfuseMac() & 0xffffffffffffULL),
-        WQ_ENABLE_OUTPUTS ? "true" : "false", WQ_ENABLE_RS485 ? "true" : "false", cameraSupported ? "true" : "false");
+        WQ_ENABLE_OUTPUTS ? "true" : "false", WQ_ENABLE_RS485 ? "true" : "false", WQ_FLOW_PHYSICAL && WQ_ESPNOW_FLOW ? "true" : "false", cameraSupported ? "true" : "false");
     if (wrote < 0 || wrote >= (int)sizeof(head) || !emitInventory(&out, head)) return false;
     bool first = true;
     if (master) {
