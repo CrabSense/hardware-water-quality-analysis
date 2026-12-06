@@ -89,6 +89,15 @@ void handle(const uint8_t* b,size_t n){
     if(n!=15||word(b+2)!=16||word(b+4)!=3||b[6]!=6){exception(16,3);return;}
     uint16_t seq=word(b+7),ch=word(b+9),ms=word(b+11);
     uint32_t now=millis();tickLoads(now);
+#if defined(WQ_WIFI_TRANSPORT) && WQ_WIFI_TRANSPORT
+    static uint32_t cameraGeneration=benchConsole.sessionGeneration();
+    const uint32_t currentGeneration=benchConsole.sessionGeneration();
+    if(cameraGeneration!=currentGeneration){
+        cameraGeneration=currentGeneration;
+        camera.cancel();
+        if(!outputs.gate.armed)camera.tick();
+    }
+#endif
 #if WQ_ESPNOW_FLOW
     if(!flowLease.permit(bus.peerSession(),ch,now)){exception(16,3);return;}
 #endif
