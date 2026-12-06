@@ -128,7 +128,11 @@ bool command(uint16_t ch,uint16_t ms){
     uint8_t req[15]={UNIT,16,0,16,0,3,6};
     put(req+7,++seq);put(req+9,ch);put(req+11,ms);
     uint8_t res[64];size_t n=0;
-    bool ok=transact(req,seal(req,13),res,n)&&n==8&&!memcmp(req,res,6);
+    const bool received=transact(req,seal(req,13),res,n);
+    bool ok=received&&n==8&&!memcmp(req,res,6);
+#if WQ_FLOW_PHYSICAL
+    if(!ok)Serial.printf("FLOW COMMAND FAILED ch=%u seq=%u received=%u length=%u exception=%u\n",unsigned(ch),unsigned(seq),unsigned(received),unsigned(n),unsigned(received&&n==5?res[2]:0));
+#endif
     if(!ok){linked=false;outputs.stop();
 #if WQ_ESPNOW_FLOW
         flowSynced=false;bus.invalidateSession();
@@ -994,7 +998,11 @@ void loop(){
                 &&linked&&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
                 &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
             if(ok){
-                ok=masterArm(millis())&&command(CMD_ARM,0);
+                // Refresh the peer lease after the persistent dirty journal write.
+                ok=poll()&&flowReady()&&!remoteState&&!remoteChannel;
+                if(ok)ok=command(0,0)&&flowReady()&&!remoteState&&!remoteChannel;
+                if(ok)ok=masterArm(millis())&&command(CMD_ARM,0);
+                if(ok)ok=poll()&&flowReady()&&remoteState==1&&!remoteChannel;
                 if(ok)ok=command(uint16_t(v[0]),uint16_t(v[1]));
                 if(ok){remoteState=2;remoteChannel=uint16_t(v[0]);}
                 else stopAll();
