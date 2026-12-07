@@ -589,8 +589,8 @@ uint32_t batchCaptureId(uint8_t id){return id==1?imageId:id==2?no3ImageId:nh3Ima
 void batchRunTick(uint8_t id){if(id==1)no2Tick();else if(id==2)no3Tick();else if(id==3)nh3Tick();}
 bool batchIdleRemote(){return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteState==0&&!remoteChannel&&!outputs.gate.armed;}
 void batchStatus(){
-    benchConsole.printf("BATCH STATUS {\"batch_id\":\"%s\",\"state\":%u,\"mask\":%u,\"work\":%u,\"owner\":%u,\"started\":%u,\"reacting\":%u,\"imaged\":%u,\"drained\":%u,\"no2\":\"%s\",\"no3\":\"%s\",\"nh3\":\"%s\"}\n",
-        batchId,unsigned(batch.state),unsigned(batch.mask),unsigned(batch.work),unsigned(batch.owner),unsigned(batch.started),unsigned(batch.reacting),unsigned(batch.imaged),unsigned(batch.drained),batchStep(1),batchStep(2),batchStep(3));
+    benchConsole.printf("BATCH STATUS {\"batch_id\":\"%s\",\"state\":%u,\"mask\":%u,\"work\":%u,\"owner\":%u,\"started\":%u,\"reacting\":%u,\"imaged\":%u,\"drained\":%u,\"route_pending\":%u,\"no2\":\"%s\",\"no3\":\"%s\",\"nh3\":\"%s\"}\n",
+        batchId,unsigned(batch.state),unsigned(batch.mask),unsigned(batch.work),unsigned(batch.owner),unsigned(batch.started),unsigned(batch.reacting),unsigned(batch.imaged),unsigned(batch.drained),unsigned(routePrompt),batchStep(1),batchStep(2),batchStep(3));
 }
 void batchFault(const char* why){
     outputs.stop();batch.fault();routePrompt=0;batchOptical=false;
@@ -721,7 +721,7 @@ void batchTick(){
     if(next&&batch.canPrep(next,now)){
         if(routePrompt!=next){routePrompt=next;routeAt=now;benchConsole.printf("BATCH ROUTE %s %u; isolate feed and confirm batch route %u\n",batchId,unsigned(next),unsigned(next));}
         else if(elapsed(now,routeAt,120000)){batchFault("route_timeout");}
-    }else routePrompt=0;
+    }else if(routePrompt){routePrompt=0;batchStatus();}
 }
 bool batchCli(const char* cmd){
     uint32_t args[2]={};

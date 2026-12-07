@@ -1,6 +1,6 @@
 # WF04 — vận hành firmware production để demo trên Web
 
-Dùng hồ sơ cấu hình và các giá trị đã đo, hiệu chuẩn, nghiệm thu của chính trạm. Hướng dẫn này nối firmware với luồng **Vận hành WaterBench** trên Web; không thay công thức, thời gian phản ứng, cách hiệu chuẩn hoặc nguồn sáng đã được chấp nhận.
+Dùng hồ sơ cấu hình và các giá trị đã đo, hiệu chuẩn, nghiệm thu của chính trạm. Hướng dẫn này nối firmware với luồng **Vận hành WaterBench** trên Web. [Đối chiếu hướng dẫn bộ test và code](WF04_ASSAY_AUDIT.md) ghi rõ các bước đã xác nhận từ ảnh ngày 07/12/2026: NO2 5 phút, NO3 có bột và 2 phút, NH3/NH4 10 phút.
 
 ## 1. Chọn đúng cặp firmware
 
@@ -60,7 +60,7 @@ Nếu dùng cùng header để build cả hai target, chọn giá trị theo rol
 | Optical/capture dispatch | Phải được firmware xử lý trước khi quá 10 giây từ hạn phản ứng; không tính lại từ lúc UI nhận prompt. Độ trễ mạng cũng dùng thời gian này. |
 | Image | 60 giây từ khi vào bước ảnh, gồm khởi tạo camera, chụp, truyền/đồng bộ ảnh, tải/xem ảnh và xác nhận. Không phải 60 giây từ khi preview hiện ra. |
 
-Firmware từ chối xung đột deadline; timeout không tự thử lại, tự xả hoặc kéo dài timer. Khi ảnh chưa tới hoặc không đạt, giữ nguyên bằng chứng lỗi và xử lý theo trạng thái thực tế.
+Firmware kiểm khoảng thời điểm chụp của mẫu mới trước khi bắt đầu chuẩn bị. Nếu khoảng đó có thể xung đột với ảnh đang chờ, máy đợi cửa sổ phù hợp hoặc chụp xong mẫu trước rồi mới cho pha mẫu tiếp theo. Xác nhận route cũ có thể bị từ chối khi cửa sổ đã đóng; không thêm mẫu hoặc thuốc thử trong trường hợp này. Timeout không tự thử lại, tự xả hoặc kéo dài timer phản ứng. Khi ảnh chưa tới hoặc không đạt, giữ nguyên bằng chứng lỗi và xử lý theo trạng thái thực tế.
 
 ## 5. STOP và phục hồi
 

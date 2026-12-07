@@ -71,8 +71,9 @@ class FirmwareDispatch(unittest.TestCase):
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.binaries = {}
         specs = {
-            "master": ("eitek-master", ["stopAll", "no2Fault", "no3Fault", "nh3Fault", "batchStep", "batchIdleRemote",
-                "batchStatus", "batchFault", "cleanIdleRemote", "assayRunning", "cleanStatus", "cleanMoveLog", "cleanFault",
+            "master": ("eitek-master", ["stopAll", "no2Fault", "no3Fault", "nh3Fault", "no2MoveLog", "no3MoveLog", "nh3MoveLog",
+                "batchStep", "batchRecipeFault", "batchTotalStep", "batchImageIssued", "batchRunTick", "batchIdleRemote",
+                "batchStatus", "batchFault", "batchTick", "cleanIdleRemote", "assayRunning", "cleanStatus", "cleanMoveLog", "cleanFault",
                 "cleanCli", "gatewayCli"], ["operatorStop", "masterServiceCli"]),
             "slave": ("esp32-slave", ["tickLoads"], ["consoleStop", "productionServiceCommand"]),
         }
@@ -104,6 +105,14 @@ class FirmwareDispatch(unittest.TestCase):
 
     def test_active_cleaning_status_probe_does_not_mutate_outputs(self):
         self.case("master", "clean-active-status")
+
+    def test_batch_status_reports_the_pending_route_channel(self):
+        for name in ("route-status-no2", "route-status-no3", "route-status-nh3"):
+            with self.subTest(name=name):
+                self.case("master", name)
+
+    def test_batch_route_withdrawal_emits_one_idle_status_without_motion(self):
+        self.case("master", "route-withdrawal")
 
     def test_master_uart_stop_faults_batch_and_preempts_work(self):
         self.case("master", "stop-batch")

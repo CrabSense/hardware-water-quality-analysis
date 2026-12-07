@@ -37,7 +37,14 @@ struct BatchPlan {
     }
     bool canPrep(uint8_t id,uint32_t now)const{
         if(!running()||work!=BatchWork::None||!batchBit(id)||id!=nextPrep())return false;
-        for(uint8_t i=1;i<=3;++i)if(remaining(i,now)<=BATCH_PREP_MS+BATCH_DISPATCH_MS)return false;
+        const uint64_t target=batchReactionMs(id),gap=uint64_t(BATCH_IMAGE_MS)+BATCH_DISPATCH_MS;
+        for(uint8_t i=1;i<=3;++i)if(reacting&batchBit(i)){
+            const uint64_t rem=remaining(i,now);
+            if(rem<=uint64_t(BATCH_PREP_MS)+BATCH_DISPATCH_MS)return false;
+            // Preparation may take up to the full budget. Keep every prospective
+            // image deadline [target,target+prep] outside this reserved window.
+            if(!(target+BATCH_PREP_MS+gap<=rem||rem+gap<=target))return false;
+        }
         return true;
     }
     bool beginPrep(uint8_t id,uint32_t now){

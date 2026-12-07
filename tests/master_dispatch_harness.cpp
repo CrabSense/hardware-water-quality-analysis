@@ -4,6 +4,7 @@ No2Recipe no2;No2Profile no2Profile;bool no2Issued=false;
 No3Recipe no3;No3Profile no3Profile;bool no3Issued=false;
 Nh3Recipe nh3;Nh3Profile nh3Profile;bool nh3Issued=false;
 BatchPlan batch;char batchId[17]={};uint8_t routePrompt=0;bool batchOptical=false;
+uint32_t routeAt=0,batchTotalAt=0,batchTotalMs=1000;bool batchTotalIssued=false;
 CleanPlan cleaning;CleanProfile cleanProfiles[3];bool cleanIssued=false,gwAccepted=false;
 GatewaySequence gwSequence;char gwBoot[17]="0123456789abcdef";
 struct TestDirty {
@@ -29,12 +30,25 @@ constexpr int WQ_ADS_ADDRESS=0x48,GAIN_TWOTHIRDS=0,ADS1X15_REG_CONFIG_MUX_SINGLE
 constexpr bool WQ_ENABLE_OUTPUTS=true;
 bool adcReady=false;float adc1=0,adc2=0;
 void printStatus(){}
-void cleanTick(){++recipeTicks;}void batchTick(){++recipeTicks;}
+void cleanTick(){++recipeTicks;}
 void no2Tick(){++recipeTicks;}void no3Tick(){++recipeTicks;}void nh3Tick(){++recipeTicks;}
 bool batchCli(const char*){++networkCommands;return false;}
 bool no2Cli(const char*){return false;}bool no3Cli(const char*){return false;}bool nh3Cli(const char*){return false;}
 
 // ACTUAL_FIRMWARE_FUNCTIONS
+
+static size_t batchStatusCount(){
+    size_t count=0;
+    for(const auto& record:benchConsole.records)
+        if(!record.local&&record.text.find("BATCH STATUS {")==0)++count;
+    return count;
+}
+static void requireNoRouteMotion(){
+    require(batch.running()&&batch.work==BatchWork::None&&batch.owner==0,"route observation started batch work");
+    require(!outputs.gate.armed&&!outputs.gate.channel&&outputs.arms==0&&outputs.pulses==0,"route observation armed or pulsed master outputs");
+    require(remoteStops==0&&otherRemoteCommands==0&&recipeTicks==0,"route observation dispatched remote or recipe work");
+    require(dirtyStore.mask()==7,"route observation changed dirty evidence");
+}
 
 int main(int argc,char** argv){
     require(argc==2,"case required");const std::string test=argv[1];
@@ -58,6 +72,36 @@ int main(int argc,char** argv){
         require(remoteStops==0&&otherRemoteCommands==0&&outputs.pulses==0,"read-only status dispatched output command");
         require(dirtyStore.mask()==7,"read-only status changed dirty mask");
         for(const auto& record:benchConsole.records)if(record.text.find("BATCH STATUS {")!=std::string::npos)std::cout<<record.text;
+    }else if(test=="route-status-no2"||test=="route-status-no3"||test=="route-status-nh3"){
+        const uint8_t id=test=="route-status-no2"?1:test=="route-status-no3"?2:3;
+        require(batch.start(batchBit(id),false,millis()),"route fixture batch start");
+        batchTick();
+        require(routePrompt==id&&benchConsole.contains("BATCH ROUTE "),"eligible route was not offered");
+        requireNoRouteMotion();
+        benchConsole.records.clear();batchStatus();
+        require(batchStatusCount()==1,"explicit route status did not emit exactly one record");
+        require(benchConsole.contains("\"route_pending\":"+std::to_string(id)+","),"status omitted or misidentified the pending route");
+    }else if(test=="route-withdrawal"){
+        require(batch.start(7,true,0),"withdrawal fixture batch start");
+        require(batch.beginPrep(3,0)&&batch.endPrep(20000),"withdrawal fixture NH3 prep");
+        require(batch.beginPrep(1,21000)&&batch.endPrep(41000),"withdrawal fixture NO2 prep");
+        nh3.move(Nh3Step::Reaction,20000);no2.move(No2Step::Reaction,41000);
+        testNow=42000;lastGood=testNow;batchTick();
+        require(routePrompt==2&&benchConsole.contains("BATCH ROUTE "),"NO3 route fixture was not offered");
+        requireNoRouteMotion();benchConsole.records.clear();
+        // The operator has not accepted the route. The next preparation's
+        // possible image window now conflicts with an existing reaction.
+        testNow=101000;lastGood=testNow;
+        require(!batch.canPrep(2,testNow),"fixture did not close preparation admission");
+        batchTick();
+        require(routePrompt==0,"ineligible route remained pending");
+        require(batchStatusCount()==1&&benchConsole.contains("\"route_pending\":0,"),"route withdrawal did not publish one cleared status");
+        require(batch.started==5&&batch.reacting==5&&batch.imaged==0&&batch.drained==0,"withdrawal changed batch progress");
+        require(no2.step==No2Step::Reaction&&nh3.step==Nh3Step::Reaction&&no3.step==No3Step::Idle,"withdrawal changed recipe state");
+        requireNoRouteMotion();
+        for(int i=0;i<3;++i){++testNow;lastGood=testNow;batchTick();}
+        require(routePrompt==0&&batchStatusCount()==1,"closed route emitted repeated status events");
+        requireNoRouteMotion();
     }else if(test=="stop-batch"||test=="stop-clean"||test=="stop-no2"||test=="stop-no3"||test=="stop-nh3"){
         if(test=="stop-batch"){batch.start(7,true,millis());no2.move(No2Step::Reaction,millis());}
         if(test=="stop-clean"){cleaning.step=CleanStep::Route;cleaning.mask=7;cleaning.owner=1;}
