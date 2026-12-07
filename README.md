@@ -9,6 +9,8 @@ Use the [WF04 production runbook](docs/WF04_PRODUCTION_RUNBOOK.md) with the stat
 
 The runbook covers per-board build settings, PT100 wiring/reference, independent capture lighting, Web confirmations and deadlines, cleaning-fault recovery, local UART STOP, and the required board/Kiosk restart after a TLS-session disconnect. It does not supply replacement calibration values. Firmware controls the supervised sequence and emits evidence; the WF04 application performs AI analysis and publication.
 
+The [pump timing calculator](docs/pump-timing-estimates.md) estimates 5/7-drop-equivalent doses, 5 mL sample transfer and the separate volume needed to fill a tube. Production master UART `estimate` commands are read-only. Nominal flow and assumed drop size never create a verified dosing calibration or automatically run a priming pulse.
+
 ## Default build / isolated bench
 
 ```sh

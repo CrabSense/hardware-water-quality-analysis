@@ -50,9 +50,79 @@ static void requireNoRouteMotion(){
     require(dirtyStore.mask()==7,"route observation changed dirty evidence");
 }
 
+static void estimateViaService(const char* line){
+    const auto priorGate=outputs.gate;
+    const auto priorNo2=no2.step;const auto priorNo3=no3.step;const auto priorNh3=nh3.step;
+    const auto priorBatch=batch.state;const auto priorClean=cleaning.step;
+    const auto priorDirty=dirtyStore.mask();const auto priorCal=calMask;
+    const auto priorRemoteState=remoteState,priorRemoteChannel=remoteChannel;
+    const bool priorLinked=linked,priorSynced=flowSynced;
+    // Nonzero values catch an estimate accidentally becoming a recipe preset.
+    no2Profile.sourceMs=321;no2Profile.sampleMs=654;no2Profile.r1Ul=987;no2Profile.r2Ul=765;
+    no3Profile.sourceMs=123;no3Profile.sampleMs=456;no3Profile.r3Ul=789;
+    nh3Profile.sourceMs=432;nh3Profile.sampleMs=543;nh3Profile.r1Ul=654;
+    // Exercise the exact service handler in isolation. The surrounding loop
+    // continues its ordinary workflow ticks after non-STOP service commands;
+    // those ticks are not calculator side effects.
+    masterServiceCli(line);
+    require(outputs.arms==0&&outputs.pulses==0&&outputs.stops==0,"estimate armed, pulsed or stopped outputs");
+    require(outputs.gate.armed==priorGate.armed&&outputs.gate.channel==priorGate.channel
+        &&outputs.gate.started==priorGate.started&&outputs.gate.duration==priorGate.duration,"estimate changed output gate");
+    require(remoteStops==0&&otherRemoteCommands==0&&polls==0,"estimate sent a remote command or refreshed link");
+    require(recipeTicks==0&&networkCommands==0,"estimate dispatched unrelated work");
+    require(dirtyStore.mask()==priorDirty&&calMask==priorCal,"estimate changed dirty or calibration evidence");
+    require(no2.step==priorNo2&&no3.step==priorNo3&&nh3.step==priorNh3
+        &&batch.state==priorBatch&&cleaning.step==priorClean,"estimate changed workflow state");
+    require(remoteState==priorRemoteState&&remoteChannel==priorRemoteChannel
+        &&linked==priorLinked&&flowSynced==priorSynced,"estimate changed transport observation");
+    require(no2Profile.sourceMs==321&&no2Profile.sampleMs==654&&no2Profile.r1Ul==987&&no2Profile.r2Ul==765
+        &&no3Profile.sourceMs==123&&no3Profile.sampleMs==456&&no3Profile.r3Ul==789
+        &&nh3Profile.sourceMs==432&&nh3Profile.sampleMs==543&&nh3Profile.r1Ul==654,"estimate overwrote a measured profile");
+    require(!benchConsole.serviceReply,"estimate left network console routing enabled");
+    require(benchConsole.records.empty(),"estimate leaked into the workflow transport");
+}
+
 int main(int argc,char** argv){
     require(argc==2,"case required");const std::string test=argv[1];
-    if(test=="clean-reset-cycle"){
+    if(test=="estimate-uart"){
+        benchConsole.service.pending.push_back("estimate");loop();
+        require(benchConsole.service.pending.empty()&&Serial.contains("not_measured")&&Serial.contains("300"),"UART did not reach the calculator");
+        require(outputs.arms==0&&outputs.pulses==0&&outputs.stops==0&&remoteStops==0&&otherRemoteCommands==0,"UART estimate caused motion");
+        require(benchConsole.records.empty()&&!benchConsole.serviceReply,"UART estimate leaked onto workflow transport");
+    }else if(test=="estimate-defaults"||test=="estimate-offline"){
+        dirtyStore.dirty=0;calMask=0;
+        if(test=="estimate-offline"){linked=false;flowSynced=false;}
+        estimateViaService("estimate");
+        require(Serial.contains("not_measured")&&Serial.contains("300")&&Serial.contains("420")
+            &&Serial.contains("150")&&Serial.contains("200"),"estimate omitted nominal values or qualification");
+    }else if(test=="estimate-dose"||test=="estimate-prime"){
+        dirtyStore.dirty=0;calMask=0;
+        estimateViaService(test=="estimate-dose"?"estimate dose 50 40 5":"estimate prime 2500 500");
+        require(Serial.contains("not_measured")&&Serial.contains(test=="estimate-dose"?"240":"2945"),"custom estimate incorrect");
+    }else if(test=="estimate-invalid"){
+        dirtyStore.dirty=0;calMask=0;
+        for(const char* line:{"estimate bad","estimate dose","estimate dose 50 50","estimate dose 50 50 5 extra",
+            "estimate dose 0 50 5","estimate dose -50 50 5","estimate dose 4294967346 50 5",
+            "estimate prime","estimate prime 2500","estimate prime 2500 500 extra",
+            "estimate prime -2500 500","estimate prime 0 500","estimate prime 2500 0",
+            "estimate prime 4294969796 500","estimate prime 2500 500; prime 1 1000"}){
+            Serial.records.clear();estimateViaService(line);
+            require(Serial.contains("REJECT"),"malformed estimate was not rejected");
+        }
+    }else if(test=="estimate-busy-local"||test=="estimate-busy-remote"||test=="estimate-busy-batch"
+        ||test=="estimate-busy-no2"||test=="estimate-busy-no3"||test=="estimate-busy-nh3"
+        ||test=="estimate-busy-clean"||test=="estimate-clean-fault"){
+        if(test=="estimate-busy-local"){outputs.gate.arm(millis());outputs.gate.pulse(1,1000,8,millis());}
+        if(test=="estimate-busy-remote"){remoteState=2;remoteChannel=1;}
+        if(test=="estimate-busy-batch")batch.start(7,true,millis());
+        if(test=="estimate-busy-no2")no2.move(No2Step::Source,millis());
+        if(test=="estimate-busy-no3")no3.move(No3Step::Source,millis());
+        if(test=="estimate-busy-nh3")nh3.move(Nh3Step::Source,millis());
+        if(test=="estimate-busy-clean")cleaning.step=CleanStep::Route;
+        if(test=="estimate-clean-fault")cleaning.step=CleanStep::Fault;
+        estimateViaService("estimate prime 2500 500");
+        require(Serial.contains("REJECT")&&!Serial.contains("not_measured"),"busy estimate produced a calculation");
+    }else if(test=="clean-reset-cycle"){
         // Scratch integration can send the exact Kiosk gateway frame to these
         // real handlers and consume their emitted reset/status/matching ACK.
         cleaning.step=CleanStep::Fault;cleaning.mask=1;cleaning.owner=1;dirtyStore.dirty=1;gwSequence.last=1;

@@ -74,7 +74,7 @@ class FirmwareDispatch(unittest.TestCase):
             "master": ("eitek-master", ["stopAll", "no2Fault", "no3Fault", "nh3Fault", "no2MoveLog", "no3MoveLog", "nh3MoveLog",
                 "batchStep", "batchRecipeFault", "batchTotalStep", "batchImageIssued", "batchRunTick", "batchIdleRemote",
                 "batchStatus", "batchFault", "batchTick", "cleanIdleRemote", "assayRunning", "cleanStatus", "cleanMoveLog", "cleanFault",
-                "cleanCli", "gatewayCli"], ["operatorStop", "masterServiceCli"]),
+                "cleanCli", "gatewayCli"], ["operatorStop", "pumpEstimateCli", "masterServiceCli"]),
             "slave": ("esp32-slave", ["tickLoads"], ["consoleStop", "productionServiceCommand"]),
         }
         for board, (folder, required, optional) in specs.items():
@@ -102,6 +102,21 @@ class FirmwareDispatch(unittest.TestCase):
 
     def test_cleaning_fault_allows_fresh_batch_observation(self):
         self.case("master", "clean-fault-status")
+
+    def test_pump_estimates_are_read_only_and_do_not_need_calibration_or_link(self):
+        for name in ("estimate-uart", "estimate-defaults", "estimate-offline", "estimate-dose", "estimate-prime"):
+            with self.subTest(name=name):
+                self.case("master", name)
+
+    def test_malformed_estimates_never_fall_through_to_motion(self):
+        self.case("master", "estimate-invalid")
+
+    def test_pump_estimates_do_not_print_during_output_or_workflow_ownership(self):
+        for name in ("estimate-busy-local", "estimate-busy-remote", "estimate-busy-batch",
+                     "estimate-busy-no2", "estimate-busy-no3", "estimate-busy-nh3",
+                     "estimate-busy-clean", "estimate-clean-fault"):
+            with self.subTest(name=name):
+                self.case("master", name)
 
     def test_active_cleaning_status_probe_does_not_mutate_outputs(self):
         self.case("master", "clean-active-status")

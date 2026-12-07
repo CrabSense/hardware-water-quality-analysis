@@ -11,6 +11,7 @@
 #include "firmware/shared/SampleEvidence.h"
 #include "firmware/shared/EspNowFlow.h"
 #include "firmware/shared/GatewayProtocol.h"
+#include "firmware/shared/PumpEstimates.h"
 #include <cassert>
 #include <cmath>
 #include <cstdarg>
