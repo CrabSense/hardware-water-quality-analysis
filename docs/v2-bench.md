@@ -1,5 +1,7 @@
 # V2.1 wiring / P0 bench commissioning
 
+This page records isolated bench wiring and early commissioning options. For the combined physical ESP-NOW/Wi-Fi deployment, use the [WF04 production runbook](WF04_PRODUCTION_RUNBOOK.md). In production, pH/TDS come from slave GPIO1/2, RS485 remains disabled, and the accepted per-board local settings take precedence over historical bench examples below.
+
 EITEK PDF p.2–3: 24 V supply, ADS1115, isolated RS485, shared relay COM. Verify DC load ratings, common terminal and relay activation level before connecting loads.
 
 | EITEK relay | GPIO | Load |

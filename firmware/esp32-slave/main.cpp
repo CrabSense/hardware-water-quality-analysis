@@ -51,6 +51,30 @@ void tickLoads(uint32_t now){
     outputs.tick(now);
     if(was&&!outputs.gate.channel)receipt.finish(due);
 }
+void consoleStop(){
+#if WQ_ESPNOW_FLOW
+    flowLease.estop();
+#endif
+    receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();
+#if WQ_ESPNOW_FLOW
+    benchConsole.println("FLOW ESTOP latched");
+#else
+    benchConsole.println("STOP");
+#endif
+}
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+bool productionServiceCommand(const char* service){
+    benchConsole.serviceReply=true;
+    const bool stopping=!strcmp(service,"stop")||!strcmp(service,"flow estop");
+    if(stopping)consoleStop();
+    else if(!strcmp(service,"status"))Serial.printf("armed=%u ch=%u\n",unsigned(outputs.gate.armed),unsigned(outputs.gate.channel));
+    else if(!strncmp(service,"cal ",4)&&!outputs.gate.armed&&camera.gate.canArm()){
+        if(!calibration.handle(service))Serial.println("CAL ERROR syntax");
+    }else Serial.println("SERVICE REJECT busy or unsupported");
+    benchConsole.serviceReply=false;
+    return stopping;
+}
+#endif
 void exception(uint8_t fn,uint8_t code){uint8_t r[5]={UNIT,uint8_t(fn|0x80),code};bus.send(r,seal(r,3));}
 void handle(const uint8_t* b,size_t n){
     if(!valid(b,n)||b[0]!=UNIT)return;
@@ -172,6 +196,12 @@ void loop(){
     benchWatchdogTick(&outputs);
 #endif
     uint32_t now=millis();tickLoads(now);
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+    // Local STOP wins before a queued radio command can arm or pulse this loop.
+    if(const char* service=benchConsole.serviceLine()){
+        if(productionServiceCommand(service))return;
+    }
+#endif
 #if WQ_ESPNOW_DRYRUN
     const bool wasSynced=dryRun.synced,wasArmed=dryRun.simulated.armed;
     const uint8_t wasChannel=dryRun.simulated.channel;
@@ -197,20 +227,10 @@ void loop(){
         if(fault)rtd.clearFault();
     }
     if(elapsed(now,lastSample,3000))temperature=INVALID_TEMP;
-#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
-    if(const char* service=benchConsole.serviceLine()){
-        benchConsole.serviceReply=true;
-        if(!strcmp(service,"status"))Serial.printf("armed=%u ch=%u\n",unsigned(outputs.gate.armed),unsigned(outputs.gate.channel));
-        else if(!strncmp(service,"cal ",4)&&!outputs.gate.armed&&camera.gate.canArm()){
-            if(!calibration.handle(service))Serial.println("CAL ERROR syntax");
-        }else Serial.println("SERVICE REJECT busy or unsupported");
-        benchConsole.serviceReply=false;
-    }
-#endif
     const char* s=cli.read();
     if(s){
 #if WQ_ESPNOW_FLOW
-        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){flowLease.estop();receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();benchConsole.println("FLOW ESTOP latched");return;}
+        if(!strcmp(s,"flow estop")||!strcmp(s,"stop")){consoleStop();return;}
         if(!strcmp(s,"flow clear")){flowLease.clear();outputs.stop();benchConsole.println("FLOW ESTOP cleared; remote STOP required");return;}
 #endif
 #if WQ_ESPNOW_DRYRUN
@@ -219,7 +239,7 @@ void loop(){
         if(!strcmp(s,"dry clear")){dryRun.clearEmergency();dryStatus("ESTOP_CLEARED");return;}
         if(!strcmp(s,"stop")){dryRun.reset();dryStatus("LOCAL_STOP");}
 #endif
-        if(!strcmp(s,"stop")){receipt.interrupt();outputs.stop();camera.cancel();replay.invalidateMotionReplay();benchConsole.println("STOP");}
+        if(!strcmp(s,"stop")){consoleStop();}
         else if(!strcmp(s,"status"))benchConsole.printf("armed=%d ch=%u temp_raw=%u camera_state=%u\n",outputs.gate.armed,outputs.gate.channel,temperature,camera.gate.state(outputs.gate));
         else if(!strcmp(s,"inventory")){
             if(!outputs.gate.armed&&!camera.gate.busy())inventory(false,true);else benchConsole.println("REJECT busy");
