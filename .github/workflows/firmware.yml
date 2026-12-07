@@ -14,6 +14,7 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/camera_test.cpp -o /tmp/camera-test && /tmp/camera-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/integration_test.cpp -o /tmp/integration-test && /tmp/integration-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/calibration_test.cpp -o /tmp/calibration-test && /tmp/calibration-test
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/pump_estimates_test.cpp -o /tmp/pump-estimates-test && /tmp/pump-estimates-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/no2_test.cpp -o /tmp/no2-test && /tmp/no2-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/no3_test.cpp -o /tmp/no3-test && /tmp/no3-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/nh3_test.cpp -o /tmp/nh3-test && /tmp/nh3-test

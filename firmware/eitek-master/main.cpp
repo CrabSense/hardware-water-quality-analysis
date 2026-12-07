@@ -7,6 +7,7 @@
 #include "../shared/Inventory.h"
 #include "../shared/Integration.h"
 #include "../shared/DosingCalibration.h"
+#include "../shared/PumpEstimates.h"
 #include "../shared/No2Recipe.h"
 #include "../shared/No3Recipe.h"
 #include "../shared/Nh3Recipe.h"
@@ -901,6 +902,50 @@ void operatorStop(){
 }
 
 #if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+// Local read-only calculator. Keep this outside the gateway command allowlist;
+// an estimate neither installs calibration nor authorizes a pump operation.
+bool pumpEstimateCli(const char* service){
+    if(!service||strncmp(service,"estimate",8)||(service[8]&&service[8]!=' '))return false;
+    if(cleaning.active()||cleaning.step==CleanStep::Fault||batch.held()
+        ||outputs.gate.armed||outputs.gate.channel||remoteState||remoteChannel
+        ||assayBlocked(AssayId::None,no2,no3,nh3)){
+        Serial.println("SERVICE REJECT estimate requires idle/disarmed controls");return true;
+    }
+    const char* args=service+8;while(*args==' ')++args;
+    uint32_t v[3]={};PumpEstimate estimate;
+    const auto printEstimate=[](const char* kind,const PumpEstimate& result){
+        Serial.printf("ESTIMATE %s volume_ul=%.6f time_ms=%lu below_calibration_min=%u above_pulse_max=%u above_prime_max=%u\n",
+            kind,result.volumeUl,(unsigned long)result.milliseconds,unsigned(result.belowCalibrationMin()),
+            unsigned(result.abovePulseMax()),unsigned(result.abovePrimeMax()));
+    };
+    if(!*args){
+        PumpEstimate five,seven,slowSample,fastSample;
+        if(!estimateDose(ESTIMATE_DOSING_FLOW_ML_MIN,ESTIMATE_ASSUMED_DROP_UL,5,five)
+            ||!estimateDose(ESTIMATE_DOSING_FLOW_ML_MIN,ESTIMATE_ASSUMED_DROP_UL,7,seven)
+            ||!estimateVolumeTime(ESTIMATE_SAMPLE_VOLUME_UL,ESTIMATE_SAMPLE_MIN_FLOW_ML_MIN,slowSample)
+            ||!estimateVolumeTime(ESTIMATE_SAMPLE_VOLUME_UL,ESTIMATE_SAMPLE_MAX_FLOW_ML_MIN,fastSample)){
+            Serial.println("SERVICE REJECT estimate defaults");return true;
+        }
+        Serial.printf("ESTIMATE not_measured no_automatic_prime no_actual_drop_count nominal_flow_ml_min=%lu assumed_drop_ul=%lu\n",
+            (unsigned long)ESTIMATE_DOSING_FLOW_ML_MIN,(unsigned long)ESTIMATE_ASSUMED_DROP_UL);
+        printEstimate("dose_5_drops",five);printEstimate("dose_7_drops",seven);
+        Serial.printf("ESTIMATE sample volume_ul=%lu nominal_flow_ml_min=%lu..%lu time_ms_min=%lu time_ms_max=%lu source_ms_is_separate\n",
+            (unsigned long)ESTIMATE_SAMPLE_VOLUME_UL,(unsigned long)ESTIMATE_SAMPLE_MIN_FLOW_ML_MIN,
+            (unsigned long)ESTIMATE_SAMPLE_MAX_FLOW_ML_MIN,(unsigned long)fastSample.milliseconds,(unsigned long)slowSample.milliseconds);
+        Serial.println("ESTIMATE prime requires INNER_DIAMETER_UM LENGTH_MM; tube volume is separate from every dose");
+    }else if(parseNumbers(args,"dose",v,3)&&estimateDose(v[0],v[1],v[2],estimate)){
+        Serial.printf("ESTIMATE not_measured no_automatic_prime no_actual_drop_count nominal_flow_ml_min=%lu assumed_drop_ul=%lu drops=%lu\n",
+            (unsigned long)v[0],(unsigned long)v[1],(unsigned long)v[2]);
+        printEstimate("dose",estimate);
+    }else if(parseNumbers(args,"prime",v,2)&&estimatePrime(v[0],v[1],estimate)){
+        Serial.printf("ESTIMATE not_measured no_automatic_prime no_actual_drop_count nominal_dosing_flow_ml_min=%lu inner_diameter_um=%lu length_mm=%lu\n",
+            (unsigned long)ESTIMATE_DOSING_FLOW_ML_MIN,(unsigned long)v[0],(unsigned long)v[1]);
+        printEstimate("prime_tube_only",estimate);
+        Serial.println("ESTIMATE tube volume is separate from every dose; actual outlet arrival is not detected");
+    }else Serial.println("SERVICE REJECT estimate syntax or bounds: estimate | estimate dose FLOW_ML_MIN DROP_UL DROPS | estimate prime INNER_DIAMETER_UM LENGTH_MM");
+    return true;
+}
+
 // UART maintenance is separate from the authenticated network command parser.
 // STOP is processed before workflow dispatch; other service commands retain their interlocks.
 bool masterServiceCli(const char* service){
@@ -913,6 +958,8 @@ bool masterServiceCli(const char* service){
         operatorStop();Serial.println("SERVICE STOP requested");return true;
     }else if(cleaning.active()||cleaning.step==CleanStep::Fault||batch.held()){
         Serial.println("SERVICE REJECT workflow owns controls; stop or status only");
+    }else if(pumpEstimateCli(service)){
+        // Calculation handled locally; no output or persistent-state changes.
     }else if(parseNumbers(service,"outpulse",v,2)){
         // Local physical output test; never arm or pulse the remote dosing pumps.
         bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=8&&v[0]!=6
