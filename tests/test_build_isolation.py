@@ -6,6 +6,32 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class BuildIsolation(unittest.TestCase):
+    def test_p1_radio_bench_is_separate_and_has_no_actuator_outputs(self):
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read(ROOT / "tests/espnow-p1/platformio.ini")
+        targets = {"eitek-master": 1, "esp32-slave": 0}
+        self.assertEqual({s.strip() for s in cfg["platformio"]["default_envs"].split(",")},
+                         set(targets))
+        for target, role in targets.items():
+            flags = cfg["env:" + target]["build_flags"].split()
+            self.assertIn("-DBENCH_MASTER=" + str(role), flags)
+            self.assertEqual([f for f in flags if f.startswith("-DWQ_")],
+                             ["-DWQ_ENABLE_OUTPUTS=0"])
+
+    def test_production_inherits_raw_adc_on_slave_only(self):
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read(ROOT / "platformio.ini")
+        for board in ("eitek", "slave"):
+            prod = cfg["env:" + board + "-production"]
+            parent = "env:" + board + "-wifi-onboarding"
+            self.assertEqual(prod["extends"], parent)
+            flags = prod["build_flags"].split()
+            self.assertIn("${" + parent + ".build_flags}", flags)
+            self.assertIn("-DWQ_PRODUCTION_CANDIDATE=1", flags)
+            inherited = cfg[parent]["build_flags"].split()
+            self.assertEqual("-DWQ_WIFI_SENSOR_RAW=1" in inherited + flags, board == "slave")
+            self.assertNotIn("-DWQ_WIFI_SENSOR_RAW=0", flags)
+
     def test_legacy_root_is_unconditionally_non_buildable(self):
         first = (ROOT / "CrabSense-Hardware.ino").read_text().splitlines()[0]
         self.assertTrue(first.startswith("#error "), first)

@@ -50,6 +50,9 @@ jobs:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ matrix.env }}-${{ hashFiles('platformio.ini') }}
       - run: pip install platformio==6.1.18
+      - name: Compile isolated P1 radio test for both boards
+        if: matrix.env == 'eitek-espnow-readonly'
+        run: pio run -d tests/espnow-p1
       - run: pio run -e ${{ matrix.env }}
         env:
           PLATFORMIO_BUILD_FLAGS: ${{ contains(matrix.env, '-production') && '-DWQ_ACTIVE_LEVEL=HIGH -DWQ_FLOW_HARDWARE_CONFIRMED=1' || '' }}
