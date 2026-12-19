@@ -1031,6 +1031,8 @@ void loop(){
 #endif
 #if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
     if(masterServiceCli(benchConsole.serviceLine()))return;
+    benchConsole.observeTwin(now,outputs.gate.channel,linked&&!elapsed(now,lastGood,LINK_LEASE_MS),
+        cleaning.active()?cleaning.owner:batch.running()?batch.owner:0);
 #endif
 #if WQ_ESPNOW_DRYRUN
     if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;benchConsole.println("DRY RESUME heartbeat");}

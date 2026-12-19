@@ -52,7 +52,17 @@ static void requireNoRouteMotion(){
 
 int main(int argc,char** argv){
     require(argc==2,"case required");const std::string test=argv[1];
-    if(test=="clean-reset-cycle"){
+    if(test=="twin"){
+        cleaning.step=CleanStep::Route;cleaning.owner=2;
+        outputs.gate.arm(millis());
+        require(outputs.gate.pulse(4,100,7,millis()),"master pulse fixture");
+        loop();
+        const auto first=benchConsole.twin;
+        require(first.at==testNow&&first.linked&&first.channel==4&&first.vial==2,"wrong master observation");
+        require(outputs.gate.channel==4&&outputs.pulses==0&&otherRemoteCommands==0,"observation changed motion");
+        testNow+=LINK_LEASE_MS;loop();
+        require(!benchConsole.twin.linked&&!benchConsole.twin.channel,"stale master signal");
+    }else if(test=="clean-reset-cycle"){
         // Scratch integration can send the exact Kiosk gateway frame to these
         // real handlers and consume their emitted reset/status/matching ACK.
         cleaning.step=CleanStep::Fault;cleaning.mask=1;cleaning.owner=1;dirtyStore.dirty=1;gwSequence.last=1;
