@@ -210,6 +210,10 @@ void loop(){
     else if(wasArmed!=dryRun.simulated.armed||wasChannel!=dryRun.simulated.channel)dryStatus("TIMER");
 #endif
     uint8_t buf[64];size_t n=bus.receive(buf);if(n)handle(buf,n);
+#if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+    const uint32_t observed=millis();
+    benchConsole.observeTwin(observed,outputs.gate.channel,linkSeen&&!elapsed(observed,lastLink,LINK_LEASE_MS),0);
+#endif
 #if WQ_WIFI_SENSOR_RAW
     static uint32_t lastWifiSensorSample=0;
     if(!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastWifiSensorSample,1000)){

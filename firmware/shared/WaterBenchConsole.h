@@ -27,11 +27,15 @@ class WaterBenchNetworkConsole : public Print {
     std::atomic<bool> active{false}, failed{false}, inspection{false};
     std::atomic<uint32_t> generation{0};
     std::atomic<bool> overflow{false};
+    // One optional, replaceable observation. Never enqueue telemetry in the
+    // evidence/command buffer or wait for the network from the actuator loop.
+    std::atomic<uint32_t> twinPending{0};
     SemaphoreHandle_t buffers=nullptr;
     void resetSession() {
         xSemaphoreTake(buffers,portMAX_DELAY);
         if(active.exchange(false)) inspection.store(true);
         ++generation; overflow.store(false);
+        twinPending.store(0);
         xStreamBufferReset(incoming); xStreamBufferReset(outgoing);
         xSemaphoreGive(buffers);
     }
@@ -130,6 +134,16 @@ class WaterBenchNetworkConsole : public Print {
                     if (client.print("WB PONG\n")!=8) return;
                     pongPending=false;
                 }
+                if (!count && outputAtBoundary) {
+                    const uint32_t sample=twinPending.exchange(0);
+                    if (sample) {
+                        char msg[]="TWIN 1 0 0 0\n";
+                        msg[7]+=sample&15u;
+                        msg[9]+=(sample>>4)&1u;
+                        msg[11]+=(sample>>5)&3u;
+                        if(client.write(reinterpret_cast<const uint8_t*>(msg),sizeof(msg)-1)!=sizeof(msg)-1) return;
+                    }
+                }
             }
             if (uint32_t(millis()-last)>(active.load()?5000u:45000u)) return;
             vTaskDelay(pdMS_TO_TICKS(1));
@@ -137,6 +151,15 @@ class WaterBenchNetworkConsole : public Print {
     }
 
 public:
+    // Reports software gate state only. A line carries no command or ACK.
+    void observeTwin(uint32_t now,uint8_t channel,bool linked,uint8_t vial) {
+        const uint32_t sample=128u | (channel&15u) | (uint32_t(linked)<<4) | ((vial&3u)<<5);
+        static uint32_t last=0,at=0;
+        if ((sample!=last || uint32_t(now-at)>=750u) && active.load()) {
+            twinPending.store(sample);
+            last=sample;at=now;
+        }
+    }
     void begin(unsigned long baud) { Serial.begin(baud); }
     void start() {
         if (!*WQ_WIFI_TRANSPORT_HOST || strlen(WQ_WIFI_TRANSPORT_KEY)!=64 || !*WQ_KIOSK_CA_PEM) return;

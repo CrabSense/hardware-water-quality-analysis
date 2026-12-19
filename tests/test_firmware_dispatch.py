@@ -100,6 +100,11 @@ class FirmwareDispatch(unittest.TestCase):
         result = subprocess.run([str(self.binaries[board]), name], text=True, capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, board + "/" + name + "\n" + result.stdout + result.stderr)
 
+    def test_twin_observes_active_outputs_and_link_expiry_without_changing_motion(self):
+        for board in ("master", "slave"):
+            with self.subTest(board=board):
+                self.case(board, "twin")
+
     def test_cleaning_fault_allows_fresh_batch_observation(self):
         self.case("master", "clean-fault-status")
 

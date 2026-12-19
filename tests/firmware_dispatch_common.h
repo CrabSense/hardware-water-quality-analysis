@@ -50,6 +50,11 @@ struct TestLine {
 } cli;
 struct TestConsole {
     struct Record{std::string text;bool local;};
+    struct Observation {uint32_t at;uint8_t channel;bool linked;uint8_t vial;};
+    Observation twin{};
+    void observeTwin(uint32_t at,uint8_t channel,bool linked,uint8_t vial){
+        twin={at,channel,linked,vial};
+    }
     bool serviceReply=false;
     uint32_t generation=1;
     TestLine service;

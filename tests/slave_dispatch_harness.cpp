@@ -33,7 +33,16 @@ void queueCommand(uint16_t sequence,uint16_t channel,uint16_t value){
 int main(int argc,char** argv){
     require(argc==2,"case required");const std::string test=argv[1];
     flowLease.poll(bus.peerSession(),millis());flowLease.stopAccepted();
-    if(test=="stop-pulse"||test=="stop-alias"){
+    if(test=="twin"){
+        outputs.gate.arm(millis());
+        require(outputs.gate.pulse(5,100,7,millis()),"slave pulse fixture");
+        loop();
+        const auto first=benchConsole.twin;
+        require(first.linked&&first.channel==5&&!first.vial,"wrong slave observation");
+        require(outputs.gate.channel==5&&outputs.pulses==0&&bus.responses.empty(),"observation changed motion");
+        testNow+=LINK_LEASE_MS;loop();
+        require(!benchConsole.twin.linked&&!benchConsole.twin.channel,"stale slave signal");
+    }else if(test=="stop-pulse"||test=="stop-alias"){
         outputs.gate.arm(millis());require(outputs.gate.pulse(1,1000,7,millis()),"pulse fixture");
         receipt.begin(1);replay.save(1,1,1000);
         benchConsole.service.pending.push_back(test=="stop-alias"?"flow estop":"stop");loop();
