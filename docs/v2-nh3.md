@@ -4,14 +4,17 @@ Method initially sourced from retailer listing https://tecki.vn/p1.188708905.694
 
 ## Preconditions
 
-WQ_ENABLE_NH3_SUPERVISED defaults to 0. Use dummy loads and clean water first. Verify electrical protections, STOP, RS485 direction, physical OFF times, hydraulic isolation of NH3 vial and reserve vial, chemical-compatible tubing and waste collection, measured sample volume, independent stable lighting and camera receiver. Shared feed may make selective sampling impossible; do not enable without proven isolation. CH6/7 require verified calibrations in range for measured five-drop equivalents of actual bottles I/II. No assumed uL/drop. All times for OUT1/OUT2/OUT5/OUT7 measured; profile RAM only. Operator cleans and rinses vial before start. Do not operate unattended or reuse samples/waste in farm water.
+WQ_ENABLE_NH3_SUPERVISED defaults to 0. Use dummy loads and clean water first. Verify electrical protections, STOP, RS485 direction, physical OFF times, shared feed to all three vials, chemical-compatible tubing and waste collection, measured sample volume, independent stable lighting and camera receiver. CH6/7 require verified calibrations in range for measured five-drop equivalents of actual bottles I/II. No assumed uL/drop. All times for OUT2/OUT5/OUT7 measured; profile RAM only. Operator cleans and rinses all three vials before start. Do not operate unattended or reuse samples/waste in farm water.
 
-Master UART:
-    nh3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS
+## Master UART commands
+
+Enter measured integer values. Send 0 in the legacy `SOURCE_MS` slot. Firmware ignores values in 0–10000 ms and never pulses OUT1. Fit all three vials, measure the volume in each branch and run [full cleaning](v2-clean.md) before the next assay.
+
+    nh3 profile 0 SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS
     nh3 start
     nh3 status
 
-Preflight checks both exact volumes on slave without moving outputs. OUT1 then OUT2; operator verifies 5 mL in isolated vial, then nh3 confirm. Dose CH6, mix manually, nh3 confirm; dose CH7, mix manually, nh3 confirm. Firmware starts 600-second nonblocking reaction timer. Operator confirmations expire at 120 s (software safety bound, not assay tolerance). Dose completion receipt is not physical measured volume.
+Preflight checks both exact volumes on slave without moving outputs. OUT2 fills all three vials once. The operator verifies 5 mL in the NH3 vial, then nh3 confirm. Dose CH6, mix manually, nh3 confirm; dose CH7, mix manually, nh3 confirm. Firmware starts 600-second nonblocking reaction timer. Operator confirmations expire at 120 s (software safety bound, not assay tolerance). Dose completion receipt is not physical measured volume.
 
 At image request, receiver must already listen to slave UART; verify JPEG identity, CRC, decode, time, exposure, white background and viewing geometry against kit instructions. Enter nh3 image ID only after successful validation. Image stage expires after 60 s; actual exposure can be delayed by USB initialization. No automatic proof of saved image or validated colour window, no OUT8 lighting during USB session. OUT5 then OUT7 only after image confirmation. Manual post-test cleaning, capture waste safely per SDS.
 

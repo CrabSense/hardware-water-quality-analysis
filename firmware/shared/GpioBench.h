@@ -1,5 +1,6 @@
 #pragma once
 #include "Bench.h"
+#include "PortMap.h"
 namespace wq {
 // Local disconnected-load commissioning, not the production actuator backend.
 struct GpioBench {
@@ -8,7 +9,7 @@ struct GpioBench {
     uint32_t armedAt=0, started=0;
     uint16_t duration=0;
     explicit GpioBench(bool m,bool c):master(m),configured(c){}
-    bool assigned(unsigned ch) const {return ch>=1&&ch<=8&&ch!=(master?6u:8u);}
+    bool assigned(unsigned ch) const {return master?relayAssigned(ch):pumpAssigned(ch);}
     void stop(){armed=false;channel=0;duration=0;}
     void tick(uint32_t now){
         if(armed&&elapsed(now,armedAt,30000))stop();

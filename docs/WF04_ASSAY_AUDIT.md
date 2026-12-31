@@ -17,11 +17,11 @@ Nguồn code: [No2Recipe.h](../firmware/shared/No2Recipe.h), [No3Recipe.h](../fi
 ## 2. Phần máy điều khiển và phần người vận hành làm
 
 1. Người vận hành tráng lọ bằng mẫu trước khi start. Không có state tự tráng bằng nước mẫu trong recipe assay; chu trình rửa riêng dùng nước rửa không tự thay bước này.
-2. OUT1/OUT2 chạy theo profile thời gian đã đo; người vận hành kiểm tra đúng 5 mL tại `confirm_sample`. Hằng số 5000 µL không phải cảm biến đo thể tích.
+2. Y2 bơm mẫu đồng thời cho ba ly một lần ở đầu mẻ theo thời gian đã đo. Y1 để trống, Y6 chỉ dùng cho nước cất khi rửa. Người vận hành kiểm tra đúng 5 mL tại `confirm_sample`. Hằng số 5000 µL không phải cảm biến đo thể tích.
 3. Các CH1–CH7 bơm theo µL đã hiệu chuẩn; cần lượng tương đương 5 hoặc 7 giọt đã đo riêng cho từng thuốc. Firmware không đếm giọt và không mặc định µL/giọt.
 4. Người vận hành trộn sau từng thuốc; thêm/lắc bột NO3 bằng tay. Code không có motor trộn hoặc cấp bột. Guard 10 giây xác nhận thời gian đã trôi qua, không đo thao tác lắc thật.
 5. Timer phản ứng bắt đầu khi xác nhận trộn cuối. Xác nhận ngay sau khi làm xong để không dịch mốc thời gian.
-6. Người vận hành định tuyến đúng lọ, bố trí camera và ánh sáng theo hướng dẫn. Camera chụp sau hạn phản ứng, qua khởi tạo USB và warmup ít nhất 3 giây/40 frame; không chứng minh phơi sáng đúng giây 120/300/600.
+6. Người vận hành xác nhận đúng ly cần chuẩn bị, bố trí camera và ánh sáng theo hướng dẫn. Camera chụp sau hạn phản ứng, qua khởi tạo USB và warmup ít nhất 3 giây/40 frame; không chứng minh phơi sáng đúng giây 120/300/600.
 7. Chỉ xả khi tất cả ảnh của các chỉ tiêu đã chọn được xác nhận: OUT3/4/5 lần lượt, OUT7 một lần cuối. Sau đó rửa và kiểm tra để xóa dirty theo quy trình hiện có.
 
 ## 3. Các sửa lỗi phần mềm trong lượt kiểm tra

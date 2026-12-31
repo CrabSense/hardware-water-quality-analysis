@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include "PortMap.h"
 
 namespace wq {
 constexpr uint16_t MAX_PULSE_MS = 10000;
@@ -26,8 +27,12 @@ inline size_t seal(uint8_t* p,size_t n){uint16_t c=crc(p,n);p[n]=c&255;p[n+1]=c>
 inline bool valid(const uint8_t* p,size_t n){return n>=4&&crc(p,n-2)==(uint16_t(p[n-2])|(uint16_t(p[n-1])<<8));}
 struct Gate {
     bool priming=false; bool armed=false; uint8_t channel=0; uint32_t armedAt=0, started=0; uint16_t duration=0;
+    // Only the dedicated master rinse command may add Y3/Y4/Y5 to a Y6 pulse.
+    uint8_t openDrains=0;
+    uint16_t pumpMs=0,closeAtMs[3]={};
+    uint8_t outputMask()const{return channel&&channel<=8?uint8_t(openDrains|(1u<<(channel-1))):0;}
     void arm(uint32_t now){stop();armed=true;armedAt=now;}
-    void stop(){channel=0;duration=0;priming=false;}
+    void stop(){channel=0;duration=0;priming=false;openDrains=0;pumpMs=0;}
     void disarm(){stop();armed=false;}
     bool pulse(uint8_t ch,uint16_t ms,uint8_t limit,uint32_t now){
         tick(now);
@@ -35,12 +40,38 @@ struct Gate {
         if(uint32_t(now-armedAt)+ms>ARM_LEASE_MS)return false;
         channel=ch;started=now;duration=ms;return true;
     }
+    bool rinse(uint32_t fill,uint32_t y3,uint32_t y4,uint32_t y5,uint32_t now){
+        // Keep the existing pulse and arm limits on each valve, including the fill.
+        const uint32_t tails[]={y3,y4,y5};
+        if(!fill||fill>=MAX_PULSE_MS)return false;
+        uint32_t longest=0;
+        for(auto tail:tails){
+            if(!tail||tail>MAX_PULSE_MS-fill)return false;
+            if(tail>longest)longest=tail;
+        }
+        if(!pulse(RINSE_RELAY,uint16_t(fill+longest),8,now))return false;
+        pumpMs=uint16_t(fill);
+        for(unsigned i=0;i<3;i++){
+            closeAtMs[i]=uint16_t(fill+tails[i]);
+            openDrains|=uint8_t(1u<<(i+2));
+        }
+        return true;
+    }
     bool prime(uint8_t ch,uint16_t ms,uint32_t now){
         tick(now);if(!armed||channel||ch<1||ch>7||!ms||ms>MAX_PRIME_MS)return false;
         priming=true;channel=ch;started=now;duration=ms;return true;
     }
     void tick(uint32_t now){if(priming){if(elapsed(now,started,duration))disarm();return;}if(armed&&elapsed(now,armedAt,ARM_LEASE_MS))disarm();
-        else if(channel&&elapsed(now,started,duration))stop();}
+        else if(channel&&elapsed(now,started,duration))stop();
+        else if(openDrains&&elapsed(now,started,pumpMs)){
+            // Keep the first open valve as the legacy single-channel indication.
+            channel=0;
+            for(unsigned i=0;i<3;i++){
+                if(elapsed(now,started,closeAtMs[i]))openDrains&=uint8_t(~(1u<<(i+2)));
+                else if(!channel)channel=uint8_t(i+3);
+            }
+        }
+    }
 };
 struct Replay {
     bool seen=false,ackValid=false; uint16_t seq=0,ch=0,ms=0;

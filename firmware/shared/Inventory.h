@@ -40,15 +40,19 @@ inline bool inventoryJson(String& out, bool master, bool cameraSupported) {
     if (WQ_FLOW_SIMULATED) return false;
     char head[320];
     const int wrote = snprintf(head, sizeof(head),
-        "{\"schemaVersion\":1,\"revision\":2,\"board\":\"%s\",\"role\":\"%s\",\"hardwareId\":\"%012llx\",\"outputsEnabled\":%s,\"rs485Enabled\":%s,\"espNowFlowEnabled\":%s,\"cameraSupported\":%s,\"ports\":[",
+        "{\"schemaVersion\":1,\"revision\":%u,\"board\":\"%s\",\"role\":\"%s\",\"hardwareId\":\"%012llx\",\"outputsEnabled\":%s,\"rs485Enabled\":%s,\"espNowFlowEnabled\":%s,\"cameraSupported\":%s,\"ports\":[",
+        master ? 3u : 2u,
         master ? "EITEK-WERS3-8IO-4AI" : "ESP32-S3-N16R8", master ? "master" : "slave",
         (unsigned long long)(ESP.getEfuseMac() & 0xffffffffffffULL),
         WQ_ENABLE_OUTPUTS ? "true" : "false", WQ_ENABLE_RS485 ? "true" : "false", WQ_FLOW_PHYSICAL && WQ_ESPNOW_FLOW ? "true" : "false", cameraSupported ? "true" : "false");
     if (wrote < 0 || wrote >= (int)sizeof(head) || !emitInventory(&out, head)) return false;
     bool first = true;
     if (master) {
-        for (unsigned i = 0; i < 8; ++i)
-            if (!portJson(&out, first, RELAY_IDS[i], i < 2 ? "relay_pump" : i == 7 ? "relay_light" : "relay_valve", "output", i + 1, EITEK_RELAYS[i], -1, i != 5)) return false;
+        for (unsigned i = 0; i < 8; ++i) {
+            const unsigned ch=i+1;
+            const char* kind=ch==SAMPLE_RELAY||ch==RINSE_RELAY?"relay_pump":ch==8?"relay_light":ch==1?"relay":"relay_valve";
+            if (!portJson(&out, first, RELAY_IDS[i], kind, "output", ch, EITEK_RELAYS[i], -1, relayAssigned(ch))) return false;
+        }
         for (unsigned i = 0; i < 8; ++i) {
             char id[8];
             snprintf(id, sizeof(id), "di-%u", i + 1);
@@ -59,7 +63,7 @@ inline bool inventoryJson(String& out, bool master, bool cameraSupported) {
         if (!portJson(&out, first, "rs485", "uart", "bidirectional", 1, 17, 18, true)) return false;
     } else {
         for (unsigned i = 0; i < 8; ++i)
-            if (!portJson(&out, first, DOSING_IDS[i], "mosfet_pump", "output", i + 1, SLAVE_PUMPS[i], -1, i < 7)) return false;
+            if (!portJson(&out, first, DOSING_IDS[i], "mosfet_pump", "output", i + 1, SLAVE_PUMPS[i], -1, pumpAssigned(i+1))) return false;
         if (!portJson(&out, first, "pt100", "max31865_spi", "input", 1, 10, -1, true)) return false;
         if (!portJson(&out, first, "ph", "esp32_adc", "input", 1, SLAVE_PH_ADC, -1, true)) return false;
         if (!portJson(&out, first, "tds", "esp32_adc", "input", 2, SLAVE_TDS_ADC, -1, true)) return false;

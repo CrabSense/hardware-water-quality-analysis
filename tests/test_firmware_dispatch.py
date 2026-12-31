@@ -72,19 +72,31 @@ class FirmwareDispatch(unittest.TestCase):
         cls.binaries = {}
         specs = {
             "master": ("eitek-master", ["stopAll", "no2Fault", "no3Fault", "nh3Fault", "no2MoveLog", "no3MoveLog", "nh3MoveLog",
-                "batchStep", "batchRecipeFault", "batchTotalStep", "batchImageIssued", "batchRunTick", "batchIdleRemote",
-                "batchStatus", "batchFault", "batchTick", "cleanIdleRemote", "assayRunning", "cleanStatus", "cleanMoveLog", "cleanFault",
-                "cleanCli", "gatewayCli"], ["operatorStop", "masterServiceCli"]),
+                "batchName", "batchStep", "batchRecipeFault", "batchTotalStep", "batchImageIssued", "batchRunTick", "batchIdleRemote",
+                "batchStatus", "batchFault", "batchStart", "batchBeginPrep", "batchTick", "cleanIdleRemote", "assayRunning", "cleanStatus", "cleanMoveLog", "cleanFault",
+                "cleanTick", "cleanCli", "gatewayCli"], ["operatorStop", "masterServiceCli"]),
             "slave": ("esp32-slave", ["tickLoads"], ["consoleStop", "productionServiceCommand"]),
         }
+        specs["master-usb"] = specs["master"]
+        specs["slave-usb"] = specs["slave"]
         for board, (folder, required, optional) in specs.items():
             source = (SOURCE / "firmware" / folder / "main.cpp").read_text()
             functions = "\n".join(function(source, name) for name in required)
+            if board == "master-usb":
+                for method in ("no2RemoteIdle", "no2Preflight", "no2Tick", "no2Cli"):
+                    functions += function(source, method)
+                functions += function(source, "batchCaptureId")
+                functions += function(source, "operatorStop")
+                functions += "static bool usbObserved=false; static uint32_t usbSeenAt=0;\n"
+                functions += function(source, "usbSupervisionTick")
+                optional = ["masterServiceCli"]
             functions += "\n" + "\n".join(function(source, name, optional=True) for name in optional)
-            if board == "slave":
+            if board.startswith("slave"):
                 functions += function(source, "exception") + function(source, "handle")
             functions += function(source, "loop")
-            template = (ROOT / "tests" / (board + "_dispatch_harness.cpp")).read_text()
+            template = (ROOT / "tests" / (board.split("-")[0] + "_dispatch_harness.cpp")).read_text()
+            if board.endswith("-usb"):
+                template = "#define WQ_USB_BENCH 1\n" + template
             if template.count("// ACTUAL_FIRMWARE_FUNCTIONS") != 1:
                 raise AssertionError("Missing single source insertion marker")
             generated = Path(cls.temporary.name) / (board + ".cpp")
@@ -99,6 +111,26 @@ class FirmwareDispatch(unittest.TestCase):
     def case(self, board, name):
         result = subprocess.run([str(self.binaries[board]), name], text=True, capture_output=True, timeout=10)
         self.assertEqual(result.returncode, 0, board + "/" + name + "\n" + result.stdout + result.stderr)
+
+    def test_relay_assignment_and_shared_fill(self):
+        self.case("master", "shared-relays")
+        self.case("master", "shared-fill")
+
+    def test_usb_batch_supervision(self):
+        self.case("master", "usb-isolation")
+        self.case("master-usb", "usb-supervision")
+        self.case("master-usb", "usb-stop-batch")
+
+    def test_drop_calibration_and_routing(self):
+        self.case("master-usb", "drop-no2")
+        self.case("slave-usb", "drop-dose")
+
+    def test_shared_rinse_pulses_and_verification(self):
+        self.case("master", "shared-rinse")
+
+    def test_rinse_abort_does_not_restart_or_clear_dirty(self):
+        for case in ("stop-soak", "stop-flush", "link-flush"):
+            self.case("master", case)
 
     def test_twin_observes_active_outputs_and_link_expiry_without_changing_motion(self):
         for board in ("master", "slave"):
@@ -148,6 +180,9 @@ class FirmwareDispatch(unittest.TestCase):
 
     def test_slave_uart_stop_cancels_camera(self):
         self.case("slave", "stop-camera")
+
+    def test_slave_camera_uart_routing_and_interlocks(self):
+        self.case("slave", "uart-camera")
 
     def test_slave_uart_stop_preempts_and_blocks_queued_radio_motion(self):
         self.case("slave", "stop-before-radio")

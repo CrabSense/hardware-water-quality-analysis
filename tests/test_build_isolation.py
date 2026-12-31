@@ -49,7 +49,7 @@ class BuildIsolation(unittest.TestCase):
         onboarding = {"eitek-wifi-onboarding": "eitek-master", "slave-wifi-onboarding": "esp32-slave"}
         self.assertEqual({x[4:] for x in cfg.sections() if x.startswith("env:")},
                          targets | set(radio) | set(onboarding) |
-                         {"eitek-gpio-bench", "slave-gpio-bench", "esp32-slave-sensor-check",
+                         {"eitek-gpio-bench", "slave-gpio-bench", "esp32-slave-sensor-check", "slave-wifi-pt100-diagnostic",
                           "eitek-espnow-sensor", "slave-espnow-sensor", "eitek-production", "slave-production"})
         for env, parent in {"eitek-espnow-sensor": "eitek-espnow-readonly",
                             "slave-espnow-sensor": "slave-espnow-readonly"}.items():
@@ -93,6 +93,22 @@ class BuildIsolation(unittest.TestCase):
         self.assertEqual({name.strip() for name in builds[1].split(",")},
                          {section[4:] for section in cfg.sections() if section.startswith("env:")})
         self.assertNotIn("pio run -t upload", workflow)
+
+    def test_wifi_pt100_is_an_isolated_slave_diagnostic(self):
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read(ROOT / "platformio.ini")
+        target = "env:slave-wifi-pt100-diagnostic"
+        self.assertEqual(cfg[target]["extends"], "env:slave-wifi-onboarding")
+        flags = cfg[target]["build_flags"].split()
+        self.assertIn("${env:slave-wifi-onboarding.build_flags}", flags)
+        self.assertIn("-DWQ_WIFI_PT100_DIAG=1", flags)
+        self.assertIn("-DWQ_SLAVE_WIFI_RECOVERY=1", flags)
+        self.assertIn("-DWQ_PT100_WIRES=3", flags)
+        self.assertFalse(any("WQ_FLOW" in f or "WQ_ESPNOW" in f for f in flags))
+        for name in cfg.sections():
+            if name != target:
+                self.assertNotIn("WQ_WIFI_PT100_DIAG", cfg[name].get("build_flags", ""))
+                self.assertNotIn("WQ_SLAVE_WIFI_RECOVERY", cfg[name].get("build_flags", ""))
 
     def test_default_control_flags_are_off(self):
         cfg = configparser.ConfigParser(interpolation=None)

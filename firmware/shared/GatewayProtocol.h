@@ -12,6 +12,9 @@ inline bool gwAllowed(const char* s){
         ||parseNumbers(s,"batch start manual",v,1)||parseNumbers(s,"batch route",v,1)
         ||parseNumbers(s,"batch confirm",v,1)||parseNumbers(s,"batch optical",v,1)
         ||parseNumbers(s,"batch image",v,2)||parseNumbers(s,"clean start",v,1)
+#if defined(WQ_USB_BENCH)
+        ||parseNumbers(s,"no2 drops",v,6)||parseNumbers(s,"no3 drops",v,7)||parseNumbers(s,"nh3 drops",v,6)
+#endif
         ||parseNumbers(s,"clean route",v,1)||parseNumbers(s,"clean verify",v,1)
         ||parseNumbers(s,"clean profile",v,7)||parseNumbers(s,"no2 profile",v,6)
         ||parseNumbers(s,"no3 profile",v,7)||parseNumbers(s,"nh3 profile",v,6);

@@ -6,22 +6,20 @@ EITEK PDF p.2–3: 24 V supply, ADS1115, isolated RS485, shared relay COM. Verif
 
 | EITEK relay | GPIO | Load |
 |---|---:|---|
-| OUT1 | 20 | source pump |
-| OUT2 | 19 | sample pump |
+| OUT1 | 20 | unassigned, leave disconnected |
+| OUT2 | 19 | sample pump feeding all three vials |
 | OUT3 | 21 | NO2 drain |
 | OUT4 | 42 | NO3 drain |
 | OUT5 | 41 | NH3 drain |
-| OUT6 | 40 | reserve vial (blocked in bench) |
+| OUT6 | 40 | distilled-water rinse pump feeding all three vials |
 | OUT7 | 39 | total drain |
 | OUT8 | 38 | light |
 
-The EITEK firmware keeps relay actuation locked. After measuring the physical
-inactive level of OUT1 with pump power disconnected, set
-`WQ_SOURCE_PUMP_OFF_LEVEL` to `LOW` or `HIGH` in local build flags. Wi-Fi
-builds also accept it in the ignored `WaterBenchWifi.local.h`. With that
-setting, setup drives OUT1 to the measured inactive level without allowing ARM
-or pulses. With the setting absent, firmware leaves the pin undriven. Verify
-relay contact wiring and reset behavior separately.
+Leave OUT1 disconnected even when firmware blocks pulses. Its relay may switch
+during reset before setup runs. Verify the inactive polarity with loads
+disconnected. Production service commands `outpulse 2 MS` and `outpulse 6 MS`
+each feed all three vials. Check each branch separately for the same pulse.
+Bench actuation still depends on the build gates below.
 
 ADS1115 SDA9/SCL8, ADC1 pH, ADC2 TDS via separate DFR0504 isolators. ADC3/4 reserved. DI unused. W5500 CS10/MOSI11/MISO13/SCK12/RST14 reserved. RS485 TX17/RX18; direction not stated in PDF. ADS address and analog scaling require measurement; pin voltage is not terminal voltage. Configure 0–10 V mode. Never short isolation barrier.
 
@@ -37,7 +35,7 @@ Copy per-environment build flags locally; do not enable by default in tracked co
 
 ## Test
 First run default builds with disconnected loads; status only. Verify RS485 in enabled read-only mode and PT100 with independent thermometer. Then enable outputs only with current-limited dummy loads and confirmed hardware protection.
-Master serial: status, arm, pulse 1 250, calpulse 1 250 (explicit calibration-build opt-in), stop. See [P1.1 calibration](v2-dosing-calibration.md) for volume commands. ARM expires 30 s; maximum pulse 10 s, one load at a time per controller; master blocks local and remote overlap. No OUT6 or CH8. Slave stops/disarms if no valid master communication for 1.5 s. STOP is best effort on link failure; disconnect power physically if needed. Serial commands are local test interfaces, not authenticated production control. Do not run unattended or use with actual reagents yet. No verified sample volume, kit timing, rinse, camera capture, Kiosk/BE integration, hardware E-stop or reliable physical interlocks in this milestone.
+Master serial: status, arm, pulse 2 250, calpulse 1 250 (explicit calibration-build opt-in), stop. See [P1.1 calibration](v2-dosing-calibration.md) for volume commands. ARM expires 30 s; maximum pulse 10 s, one load at a time per controller; master blocks local and remote overlap. No OUT1 or CH8. Slave stops/disarms if no valid master communication for 1.5 s. STOP is best effort on link failure; disconnect power physically if needed. Serial commands are local test interfaces, not authenticated production control. Do not run unattended or use with actual reagents yet. No verified sample volume, kit timing, rinse, camera capture, Kiosk/BE integration, hardware E-stop or reliable physical interlocks in this milestone.
 
 ## Follow-up
 P0 hardware checks, then calibration of seven dosing pumps and water volumes, nonblocking assay recipes based on exact kits (NO2 Sera, NO3 VASTOCEAN, NH3/NH4 Thuy Phuoc), UVC capture, Kiosk authenticated gateway integration. Run scheduled three assays only after supply and hydraulic validation.

@@ -1,0 +1,1471 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>WaterBench · Hiệu chỉnh thiết bị</title>
+<style>
+:root{--ink:#112e3e;--soft:#5f7485;--muted:#8293a2;--line:#dfe7ed;--bg:#f4f7fa;--sea:#007f79;--mint:#e3f6f2;--nav:#0b2735;--rail:232px;--gutter:clamp(22px,3vw,56px);font-family:"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,dl,dd,figure{margin:0}
+body{line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-variant-numeric:tabular-nums}
+button{border:none;background:none;cursor:pointer;font-weight:600;transition:background .16s,color .16s,border-color .16s;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #37c3af;outline-offset:3px}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+[hidden]{display:none!important}
+h1,h2,h3,b,strong{font-weight:650}
+h1{font-size:clamp(25px,2.1vw,34px);line-height:1.25;letter-spacing:-.8px}
+h2{font-size:17px;line-height:1.35;letter-spacing:-.25px}
+h3{font-size:14px}
+p,.subtle{color:var(--soft)}
+small,.small{font-size:12px;color:var(--soft)}
+.row,.between,.heading,.actions,.inline{display:flex;align-items:center;gap:10px}
+.between,.heading{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.grid2,.grid3,.grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.grid4{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stack{display:grid;gap:16px;align-content:start;min-width:0}
+.spacer{flex:1}
+.btn,.square{border:1px solid #d6e1e7;border-radius:9px;min-height:40px;padding:9px 15px;background:#fff;font-size:13px;box-shadow:0 1px 2px #0a374008}
+.btn:hover:not(:disabled),.square:hover{background:#f0f7f7;border-color:#b1d2d2}
+.btn.primary{color:#fff;background:var(--sea);border-color:var(--sea);box-shadow:0 2px 4px #067c7920}
+.btn.primary:hover:not(:disabled){background:#006c67}
+.btn.danger{background:#ab3936;border-color:#ab3936;color:white}
+.btn.danger:hover{background:#8c2423}
+.square{width:40px;min-width:40px;padding:0}
+.link{color:var(--sea);font-size:13px}
+.link:hover{text-decoration:underline}
+.link .i{width:15px}
+.ghost{width:32px;height:32px;color:var(--soft);border-radius:7px;flex:none}
+.ghost:hover{background:#ecf3f5;color:var(--ink)}
+.tag,.code{display:inline-flex;gap:7px;align-items:center;font-weight:600;color:#4f6b7b;background:#eff4f7;border-radius:6px;padding:4px 9px;font-size:12px;white-space:nowrap}
+.code{font-family:Consolas,monospace;font-size:12px;letter-spacing:.15px}
+.tag.teal,.on .code{background:var(--mint);color:var(--sea)}
+.tag.amber{background:#fff1db;color:#90580e}
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--dot,#94a4b1)}
+aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:linear-gradient(165deg,#0e2c3b,var(--nav) 46%,#092430);color:white;padding:0 16px 20px;display:flex;flex-direction:column;z-index:5;overflow:auto}
+.brand{height:76px;min-height:76px;display:flex;align-items:center;gap:9px;padding-left:10px;font-size:21px;font-weight:680;letter-spacing:-.75px}
+.brand>svg{width:34px;height:40px}
+.brand .ghost{display:none;color:white;margin-left:auto}
+nav{border-top:1px solid #ffffff16}
+.groupTitle{font-size:10.5px;letter-spacing:1.5px;color:#8eaab8;font-weight:650;margin:29px 13px 11px}
+aside button.item{display:flex;width:100%;justify-content:flex-start;gap:13px;text-align:left;border-radius:9px;padding:13px 14px;margin:4px 0;font-size:14px;font-weight:500;color:#c7d9df}
+aside .item .i{width:20px;height:20px;color:#99bac6}
+aside button.item:hover{background:#ffffff0e}
+aside .item.active,aside .item.active:hover{background:#114b50;color:#72f0da;font-weight:600}
+aside .item.active .i{color:#65ecd5}
+aside .count{margin-left:auto;border-radius:6px;padding:0 6px;background:#ffffff15;font-size:12px;line-height:21px}
+#watermark{height:137px;flex:0 1 137px;min-height:28px;margin:0 -16px;overflow:hidden}
+#watermark svg{width:100%;height:100%;display:block}
+.railFoot{padding:12px 0 0;border-top:1px solid #ffffff1c}
+.railFoot .meta{padding:7px 13px;display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:12px;letter-spacing:.3px;color:#91acb7}
+#shade{display:none}
+.main{margin-left:var(--rail);min-height:100vh}
+header{height:68px;background:white;border-bottom:1px solid var(--line);padding:0 var(--gutter);display:flex;align-items:center;justify-content:space-between;gap:15px}
+.crumb{font-size:13px;font-weight:500;color:var(--soft)}
+.crumb strong{color:var(--ink);font-weight:600}
+.crumb .i{width:15px;color:var(--muted)}
+#hamburger{display:none}
+#usbLabel{color:var(--soft);font-size:13px;gap:8px;margin-right:10px}
+#usbLabel.online{color:#007566;--dot:#04aa89}
+#usbLabel.online .dot{box-shadow:0 0 0 4px #d8f7ef}
+main{max-width:1410px;margin:auto;padding:30px var(--gutter) 40px}
+.heading{margin-bottom:22px}
+.heading p{margin-top:6px;font-size:14px}
+.tabs{display:flex;gap:28px;border-bottom:1px solid #d8e3ea;margin-bottom:22px;overflow:auto;scrollbar-width:thin}
+.tabs button{position:relative;font-weight:550;gap:8px;padding:4px 2px 14px;color:#536b7a;font-size:14px}
+.tabs button.on,.tabs button:hover{color:var(--sea)}
+.tabs button.on:after{content:"";position:absolute;bottom:0;height:3px;border-radius:4px 4px 0 0;background:var(--sea);left:0;right:0}
+.tabs .code{background:#e7edf2;font-family:inherit;padding:2px 7px}
+.tabs .on .code{background:#d6f2ec}
+.card{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 4px #19394d04,0 5px 16px #19394d02;min-width:0}
+.panel{padding:22px 24px}
+.work{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(350px,1fr);gap:22px}
+.cardTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px}
+.cardTitle h2{display:flex;align-items:center;gap:10px}
+.cardTitle h2 .i{color:var(--sea);width:20px;height:20px}
+.history>.cardTitle{padding:19px 23px 17px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:20px 7px 22px}
+.metric{padding:0 14px;text-align:center;min-width:0}
+.metric+.metric{border-left:1px solid var(--line)}
+.metric>span{display:block;font-size:12.5px;color:var(--soft)}
+.metric b{font-size:clamp(19px,1.6vw,26px);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.55px;overflow-wrap:anywhere}
+.metric small{font-size:12px;font-weight:500;margin-left:4px;white-space:nowrap}
+.metric:last-child b{color:var(--sea)}
+.formcard{display:flex;flex-direction:column;gap:17px}
+.formcard .cardTitle{margin-bottom:-2px}
+.field{font-weight:550;font-size:13px;min-width:0;display:flex;flex-direction:column;gap:7px}
+.control,select,textarea{display:flex;align-items:center;border:1px solid #cfdae2;background:white;box-shadow:0 1px 3px #12334206;border-radius:9px;min-height:43px;min-width:0}
+.control:focus-within{border-color:#14988f;box-shadow:0 0 0 3px #00a59416}
+.control input{font-weight:500;font-size:15px;width:100%;min-width:0;background:none;border:none;outline:none;padding:10px 4px 10px 12px}
+.control i{font-style:normal;font-size:13px;color:#61798b;font-weight:450;padding:0 12px 0 5px}
+.control input::placeholder,textarea::placeholder{font-weight:400;color:#8fa1b0}
+.control.bad{border-color:#d35f49;background:#fffaf9}
+select,textarea{width:100%;padding:10px 12px;font-weight:450}
+textarea{resize:vertical}
+.section{padding-top:16px;border-top:1px solid #e6edf1}
+.measureLabel{font-size:13px;font-weight:600;margin-bottom:11px}
+.measureLabel span{font-weight:450;color:var(--soft)}
+.bottleLabel{display:flex;align-items:center;gap:7px}
+.tip,.notice,.error,.ok{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:9px;line-height:1.55;font-size:13px;background:#eef6fa;color:#405f73}
+.tip{background:#eef8f7;color:#316762}
+.notice{background:#fff5e2;color:#895314}
+.error{background:#fff1ef;color:#9e3f2b}
+.ok{background:#e8f8f2;color:#11634e}
+.tip .i,.notice .i,.ok .i,.error .i{margin-top:1px}
+.formcard>.actions{margin-top:auto}
+.actions>.primary{flex:1}
+.actions>.btn,.actions>.square{min-height:44px;font-size:14px}
+.actions>.square{width:46px}
+.resultText{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.resultText:empty{display:none}
+.resultText .tip,.resultText .notice,.resultText .ok{margin-top:10px}
+.history{margin-top:22px}
+.history .cardTitle .tag{padding:2px 8px}
+.empty{padding:23px 16px 30px;display:flex;align-items:center;justify-content:center;gap:13px;color:var(--soft);border-top:1px solid #e7edf1;font-size:13px}
+.empty .i{color:#82a3b1;width:26px;height:26px}
+.results{display:grid;gap:12px}
+.results>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid #e7edf1;padding:0 0 10px}
+.results dt{color:var(--soft);font-size:13px}
+.results dd{font-weight:600;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.listrow{width:100%;display:flex;justify-content:flex-start;gap:14px;padding:15px 22px;border-top:1px solid #e7edf1;font-weight:500;text-align:left;white-space:normal}
+.listrow:last-child{border-radius:0 0 16px 16px}
+.listrow:hover{background:#f5fafb}
+.listrow span:not(.tag,.code){flex:1;min-width:0}
+.listrow b,.listrow small{display:block;overflow-wrap:anywhere}
+.listrow time{font-size:12px;color:var(--soft);font-weight:400}
+.listrow .i{color:#85a0ac}
+.tabular{font-variant-numeric:tabular-nums}
+.start{align-items:start}
+.channel{border:1px solid #d9e4ea;background:white;border-radius:9px;padding:9px 8px;gap:7px;flex:1;min-width:66px;font-weight:550}
+.channel[data-pump]{flex:1 1 145px;white-space:normal}
+.channel.selected{color:var(--sea);background:#e8f8f5;border-color:#5cb7a9}
+.channel:hover{border-color:var(--sea)}
+.resulthead{background:#f3f8fa;padding:15px;border-radius:10px;text-align:center}
+.resulthead b{display:block;font-size:26px;margin-top:4px;color:var(--sea);font-variant-numeric:tabular-nums}
+.note{font-size:13px;line-height:1.65}
+.num{width:24px;height:24px;display:inline-grid;place-items:center;background:var(--mint);color:var(--sea);border-radius:50%;margin-right:6px;font-size:12px}
+pre{margin:0;font:13px/1.65 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#112f3e;color:#b5f2e6;padding:15px;border-radius:10px;max-height:260px;overflow:auto}
+code{font:13px Consolas,monospace;overflow-wrap:anywhere}
+dialog{width:min(510px,94%);border:none;color:var(--ink);border-radius:18px;box-shadow:0 32px 128px #0c283b44;padding:24px;max-height:90dvh}
+dialog::backdrop{background:#0c26386b;backdrop-filter:blur(3px)}
+dialog>.cardTitle{margin-bottom:16px}
+dialog ol{padding-left:22px;margin:0}
+dialog li+li{margin-top:10px}
+dialog p{font-size:14px;line-height:1.65}
+dialog .btn{white-space:normal}
+.check{display:flex;align-items:flex-start;gap:10px}
+.check input{width:18px;height:18px;accent-color:var(--sea);margin:2px 0;flex:none}
+#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:var(--nav);color:white;border-radius:10px;box-shadow:0 8px 20px #122e3e28;padding:13px 19px;max-width:92vw;z-index:10}
+footer{margin-top:20px;display:flex;gap:7px;align-items:center;font-size:12px;color:#6d8190}
+footer .i{width:15px}
+@media(min-width:1500px){:root{--rail:252px}.work{gap:26px}.panel{padding:24px 27px}.formcard{gap:22px}}
+@media(max-width:1190px){:root{--rail:204px;--gutter:23px}aside{padding-inline:11px}.brand{font-size:20px;padding-left:6px}.work{gap:16px;grid-template-columns:1.1fr 1fr}.panel{padding:18px}.grid2{gap:12px}.grid3,.grid4{gap:8px}.metric{padding:0 5px}.metric>span{font-size:12px}.control i{padding-right:9px}.history>.cardTitle{padding:17px 18px}.cardTitle h2{font-size:16px}}
+@media(max-width:1040px){:root{--rail:225px}aside{transform:translateX(-101%);visibility:hidden}.showRail aside{transform:none;visibility:visible}.showRail #shade{display:block;position:fixed;inset:0;z-index:4;background:#0d293a66}.brand .ghost,#hamburger{display:inline-flex}.main{margin:0}.crumb .i{width:18px}}
+@media(max-width:816px){:root{--gutter:18px}.work{grid-template-columns:1fr}.grid2.split{grid-template-columns:1fr}.metric b{font-size:22px}.heading p{max-width:480px}.heading{gap:10px}main{padding-top:23px}.tabs{margin-bottom:17px}.formcard{gap:16px}.panel{padding:20px}.metrics{padding:14px 6px 17px}.listrow{padding:13px 16px}.heading .btn{padding:8px 12px}}
+@media(max-width:600px){:root{--gutter:13px}header{height:58px;gap:7px}header .btn{padding:8px 10px;min-height:36px}.crumb,.actions{gap:6px}#crumbText,#usbLabel span:last-child,.wide{display:none!important}#usbLabel{margin-right:3px}.heading{align-items:start;margin-bottom:16px;position:relative;display:block}.heading .btn{position:absolute;right:0;top:-4px;padding:8px 10px;min-height:36px}.heading h1{font-size:23px;padding-right:44px}.heading p{font-size:13px;margin-top:10px}.tabs{gap:18px}.tabs button{font-size:13px;gap:5px;padding-bottom:11px}.tabs .code{font-size:11px;padding:2px 5px}.panel{padding:16px}.history>.cardTitle{padding:13px 14px}.cardTitle h2{font-size:15px;gap:7px}.cardTitle h2 .i{width:17px}.cardTitle .code{font-size:11px}.cardTitle .tag{font-size:11px;padding:4px 6px}#figure .caption{top:6px;left:8px;font-size:10px}.metric b{font-size:19px}.metric small,.metric>span{font-size:11px}.control input{padding-left:9px}.control i{font-size:12px;padding-right:8px}.grid4{grid-template-columns:1fr 1fr}.listrow time{max-width:79px;text-align:right}.listrow{gap:8px;font-size:13px}.listrow>.tag{display:none}.empty{padding:20px 16px}.history{margin-top:16px}.history .link{font-size:12px;gap:4px}.btn{padding:8px 11px}.row.wrap{gap:7px}.field{font-size:12.5px}.code{font-size:11px}.grid2{gap:10px}.tip,.notice,.error,.ok{font-size:12.5px;padding:10px 12px}}
+
+header{position:sticky;top:0;z-index:3}
+#stop{color:white;background:#bb3532;border-color:#bb3532;font-weight:700}
+#stop:hover:not(:disabled){background:#99201e}
+#stop:disabled{background:#fff1ef;border-color:#edc1b9;color:#a74439;opacity:.8}
+#toast{pointer-events:none}
+.liveStrip{display:grid;grid-template-columns:repeat(5,1fr);row-gap:16px}
+.liveStrip>div{text-align:left;padding-left:20px;border-left:1px solid var(--line)}
+.liveStrip>div:first-child{border:none;padding-left:0}
+.liveStrip small{display:block;margin-bottom:6px;font-size:13px}
+.liveStrip b{font-weight:630;font-size:17px}
+.liveStrip .good{color:var(--sea)}
+.liveStrip .warn{color:#a85616}
+.outputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.out{border:1px solid #dce6eb;padding:12px 11px;justify-content:start;border-radius:10px;font-weight:550;gap:11px;white-space:normal;text-align:left;font-size:13px;min-height:69px}
+.out .pin{font:600 15px Consolas,monospace;background:#edf3f7;color:#48687b;min-width:42px;height:38px;display:grid;place-items:center;border-radius:7px}
+.out small{font-weight:450;display:block;margin-top:2px}
+.out.chosen,.out:not(:disabled):hover{border-color:#2ca498;background:#edf9f7}
+.out.chosen .pin{color:white;background:var(--sea)}
+.out.chosen{color:#036f66}
+.out:disabled{background:var(--bg)}
+.actions .btn.secondary{flex:0 0 auto}
+#pulseCard .actions>.primary{width:100%}
+#pulseCard .tag{font-size:12px}
+#pulseCard .notice{font-size:12.5px}
+#serialData:empty,#lastAction:empty{display:none}
+#lastAction{overflow-wrap:anywhere}
+.consolePage .tabs{margin:2px 0 0;gap:22px}
+.consolePage .tabs button{font-size:13px}
+.consolePage .work{gap:17px}
+.infoBar{display:flex;align-items:center;gap:10px;font-size:13px;color:#4f6879}
+.infoBar .link{margin-left:auto}
+#pulseBtn{min-height:45px}
+.liveCard>.cardTitle{margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:6px 8px;font-weight:550;border-radius:6px;border:1px solid var(--line);color:#456174;flex:1;font-size:13px}
+.chips button:hover{background:var(--mint)}
+.slim{gap:12px}
+@media(max-width:1220px){.out{gap:7px;padding:10px 8px;font-size:12.5px}.out small{font-size:11px}.out .pin{min-width:36px;font-size:14px;height:34px}.liveStrip>div{padding-left:12px}.liveStrip b{font-size:15px}}
+@media(max-width:816px){.liveStrip{grid-template-columns:repeat(3,1fr)}.liveStrip>div:nth-child(4){border:0;padding-left:0}.liveStrip small{font-size:12px}.liveStrip b{font-size:14px}.liveCard>.cardTitle{margin-bottom:12px}.liveCard .cardTitle h2{font-size:14px}.out{min-height:58px}.consolePage .work{gap:12px}}
+@media(max-width:600px){.out{padding:9px 6px;gap:6px;font-size:12px}.outputs{gap:6px}.consolePage .tabs{gap:14px}.consolePage .tabs button{font-size:12px}.liveCard{padding:13px}.liveCard>.cardTitle{align-items:start}.liveStrip{row-gap:10px}.liveStrip small{font-size:11px;margin-bottom:3px}.liveStrip>div{padding-left:9px}.infoBar{font-size:12px}.liveCard .cardTitle .btn{padding:6px;min-height:33px;font-size:12px}.liveCard small{font-size:11px}.out .pin{font-size:12px;min-width:30px}.consolePage{gap:12px}.consolePage .panel{gap:12px}#stop .i{display:none}#usbLabel{display:none}.crumb strong{font-size:12px}.main header{padding-left:6px}.out small{font-size:10px}.consolePage .work>:first-child{padding:13px}.consolePage .heading{margin-bottom:0}}
+@media(max-width:370px){.crumb strong{display:none}.liveStrip{grid-template-columns:1fr 1fr}.liveStrip>div:nth-child(odd){border:none;padding-left:0}.liveStrip>div:nth-child(4){border-left:1px solid var(--line);padding-left:9px}}
+.doseGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px}
+.doseTile{padding:11px 8px;flex-direction:column;align-items:flex-start;gap:3px;background:white;border:1px solid var(--line);border-radius:11px;text-align:left;white-space:normal}
+.doseTile small{font-size:12px;font-weight:500}
+.doseTile b{font-size:15px;display:flex;align-items:center;gap:8px}
+.doseTile[aria-pressed=true]{border-color:var(--sea);box-shadow:inset 0 0 0 1px var(--sea);background:var(--mint)}
+.doseTile.done .dot{--dot:#009578}.doseTile.done .calState{color:var(--sea)}
+.doseTile.draft .dot{--dot:#d28a26}
+.doseTile:hover,.portOpen{background:#f1fbf9;color:var(--sea)}
+.doseTile .calState{font-size:12px;color:var(--soft)}
+.portLine{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.portLine small{display:block;font-size:12px;line-height:1.5;margin-top:3px}
+.portLine+.portLine{border-left:1px solid var(--line);padding-left:20px}
+.dosePanel .actions{flex-wrap:wrap}.dosePanel .cardTitle{flex-wrap:wrap}
+.dosePanel .panel{min-width:0}.dosePanel details>summary{cursor:pointer;font-weight:600;color:var(--soft)}
+.dosePanel details[open]>summary{margin-bottom:14px}
+#chInfo{overflow-wrap:anywhere}#calNote:empty,#lastAction:empty{display:none}
+@media(max-width:1210px){#crumbText{display:none}.doseTile small{font-size:11px}}
+@media(max-width:900px){.doseGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.portLine+.portLine{border:none;padding:12px 0 0;border-top:1px solid var(--line)}.dosePanel .ports{grid-template-columns:1fr}}
+@media(max-width:730px){#usbLabel,.crumb strong,header .btn .i{display:none}header .btn{padding:7px 9px;font-size:12px}.doseTile{padding:7px}.doseTile .calState{font-size:11px}}
+@media(max-width:450px){.doseGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}header .btn{padding:6px}header .actions{gap:5px}.main header{gap:3px;padding-right:5px}header .portVerb{display:none}}
+</style>
+</head>
+<body>
+<div id="shade"></div>
+<aside aria-label="Điều hướng">
+  <div class="brand">
+    <svg viewBox="0 0 40 46" aria-hidden="true"><path fill="#4ce0c4" d="M19 1Q22 1 32 16C42 31 32 44 19.5 44 4 44-3 27 8 15z"/><path fill="#0b2938" d="M3 26q8-8 17-3t16-2l2 4q-8 9-19 3T3 32z"/><path fill="#0c716f" d="M4 32q6-5 15 0t17-2q-3 13-17 13Q8 42 4 32"/><path fill="none" stroke="#d4fff7" stroke-width="2.4" stroke-linecap="round" d="M11 18l6-8"/></svg>
+    WaterBench<button class="ghost" data-act="menu" aria-label="Đóng menu" data-icon="x"></button>
+  </div>
+  <nav id="nav"></nav><div class="spacer"></div>
+  <div id="watermark" aria-hidden="true"></div>
+  <div class="railFoot"><button class="item" data-act="guide" data-icon="book">Hướng dẫn</button>
+  <div class="meta"><span>CrabSense</span><span>WaterBench</span></div></div>
+</aside>
+<div class="main">
+<header>
+  <div class="row crumb"><button id="hamburger" class="ghost" data-act="menu" aria-label="Mở menu" data-icon="menu"></button><strong>WaterBench</strong><div class="row" id="crumbText"></div></div>
+  <div class="actions"><button class="btn" id="stop" disabled data-act="stop" title="Gửi lệnh stop cho toàn bộ WaterBench" data-icon="halt">DỪNG</button><div id="usbLabel" class="row"></div><button class="btn primary" id="usbBtn" data-act="usb"></button><button class="btn" id="slaveLink" data-act="slave"></button></div>
+</header>
+<main><div id="page"></div>
+<footer id="storage"></footer>
+</main>
+</div>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const icons={
+ play:'<path d="M6 3v18l15-9z"/>',halt:'<rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/>',control:'<path d="M3 6h5m4 0h9M3 18h10m4 0h4M3 12h12m4 0h2"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
+ water:'<path d="M12 2C10 5 4.5 10 4.5 14a7.5 7.5 0 0 0 15 0C19.5 10 14 5 12 2Z"/><path d="M8 14q0 3 3 4"/>',
+ dose:'<path d="m15 3 6 6m-3-3 3-3m-11 3 8 8m-2-2-8 8H4v-4l8-8m-4 4 2 2M2 22l2-2"/>',
+ sensor:'<path d="M9 14.7V5a3 3 0 0 1 6 0v9.7a5 5 0 1 1-6 0ZM12 10v7m6-12h2m-2 4h2"/><circle cx="12" cy="18" r=".9"/>',
+ relay:'<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="9" cy="12" r="3"/>',
+ book:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+ history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2"/>',
+ terminal:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/>',
+ plug:'<path d="M9 7V3m6 4V3M5 8h14m-2 0v4a5 5 0 0 1-10 0V8m5 9v4"/>',
+ export:'<path d="M12 3v12m-5-5 5 5 5-5m-14 5v4q0 2 2 2h14q2 0 2-2v-4"/>',
+ arrow:'<path d="m9 5 7 7-7 7"/>',next:'<path d="M3 12h18m-7-7 7 7-7 7"/>',
+ diagram:'<rect x="9" y="2" width="6" height="5" rx="1"/><path d="M12 7v9m-8 0v-5h16v5"/><rect x="1.5" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="17.5" y="16" width="5" height="5" rx="1"/>',
+ edit:'<path d="M12 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-7m-10 2 1-4 8-8 3 3-8 8-4 1Zm7-10 3 3"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3h.01"/>',
+ save:'<path d="M4 3h12l5 5v11q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM8 3v6h8V3M7 21v-7h10v7"/>',
+ reset:'<path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
+ alert:'<path d="M10 4 2 18q-1 3 2 3h16q3 0 2-3L14 4q-2-3-4 0ZM12 9v5m0 3h.01"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ x:'<path d="m6 6 12 12M18 6 6 18"/>',menu:'<path d="M3 5h18M3 12h18M3 19h18"/>',
+ disk:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>',
+ copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>',
+ file:'<path d="M5 2h10l5 5v15H5ZM14 2v6h6M9 12h7m-7 5h5"/>'
+};
+const icon=name=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+document.querySelectorAll('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)));
+$('watermark').innerHTML='<svg viewBox="0 0 220 137" preserveAspectRatio="none" fill="none" stroke="#39c5bb" stroke-opacity=".17">'+Array.from({length:14},(_,i)=>'<path d="M-10 '+(36+i*5)+' C64 '+(91+i*5)+' 117 '+(-60+i*8)+' 230 '+(51+i*5)+'"/>').join('')+'</svg>';
+const vials=['NO₂','NO₃','NH₃'];
+const tubeColors=['#2689de','#00a595','#8266d6'];
+// Physical wiring for manual calibration. GPIO and COM are properties of the Y terminal.
+const relays=['','Bỏ trống','Bơm nước mẫu','Van xả NO₂','Van xả NO₃','Van xả NH₃','Bơm nước cất','Xả tổng','Đèn'];
+const sampleY=2,rinseY=6,lightY=8;
+const rinseMl=10;
+const waterYs=[sampleY,3,4,5,rinseY,7];
+const sharedFeed=y=>y===sampleY||y===rinseY;
+const outputAssigned=n=>waterYs.includes(n)||n===lightY;
+const gpio=[0,20,19,21,42,41,40,39,38];
+const dosing=['','NO₂ · Bơm 1','NO₂ · Bơm 2','NO₃ · Bơm 1','NO₃ · Bơm 2','NO₃ · Bơm 3','NH₃/NH₄ · Bơm 1','NH₃/NH₄ · Bơm 2'];
+const pumpPins=[0,4,5,6,7,15,16,17];
+const sensors={ph:'pH',tds:'TDS',temp:'Nhiệt độ'};
+const keyNames={control:'Điều khiển',water:'Bơm & van xả',dose:'Bơm định lượng',sensor:'Cảm biến',relay:'Rơ-le & đèn',history:'Nhật ký đo',terminal:'Cổng Serial'};
+const dot=i=>'<span class="dot" style="--dot:'+tubeColors[i]+'"></span>';
+const tag=(text,type='')=>'<span class="tag '+type+'">'+text+'</span>';
+const channel=n=>'Y'+n+' · GPIO'+gpio[n]+' · COM'+(n<=4?1:n<=7?2:3);
+const esc=v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[s]);
+const fmt=(v,p=3)=>Number.isFinite(v)?v.toLocaleString('vi-VN',{maximumFractionDigits:p}):'—';
+const stamp=d=>new Date(d).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const msg=(html,type='tip')=>'<div class="'+type+'">'+icon(type==='tip'?'info':type==='ok'?'check':'alert')+'<div>'+html+'</div></div>';
+const storeKey='CrabSense.waterbench.calibration.1';
+let drafts={},logs=[],saved=true,view='control',pump=sampleY,ch=1,sensor='ph',relay=sampleY,filter='all',toastTimer;
+try{
+ const state=JSON.parse(localStorage.getItem(storeKey));
+ if(state&&Array.isArray(state.logs)&&state.drafts){logs=state.logs;drafts=state.drafts}
+}catch{saved=false}
+function storageInfo(){
+ $('storage').innerHTML=icon(saved?'disk':'alert')+(saved?'Bản nháp và nhật ký chỉ lưu trong trình duyệt này. Dùng “Ghi vào COM8” để lưu hiệu chỉnh bơm trên ESP32.':'Trình duyệt chưa lưu được dữ liệu. Hãy xuất nhật ký trước khi đóng trang.');
+}
+function persist(){
+ try{localStorage.setItem(storeKey,JSON.stringify({logs,drafts}));saved=true}catch{saved=false}
+ storageInfo();
+}
+function toast(t){clearTimeout(toastTimer);$('toast').textContent=t;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3500)}
+function modal(title,content){
+ const m=$('modal');
+ m.innerHTML='<div class="cardTitle"><h2 id="dialogTitle">'+title+'</h2><button class="ghost" aria-label="Đóng" data-act="close">'+icon('x')+'</button></div><div class="stack">'+content+'</div>';
+ if(session&&!session.closing)m.insertAdjacentHTML('beforeend','<button class="btn danger" style="margin-top:16px;width:100%" data-act="stop">'+icon('halt')+' DỪNG thiết bị</button>');
+ if(!m.open)m.showModal();
+}
+function nav(){
+ const item=k=>'<button class="item '+(view===k?'active':'')+'" '+(view===k?'aria-current="page"':'')+' data-page="'+k+'">'+icon(k)+keyNames[k]+(k==='history'?'<span class="count">'+logs.length+'</span>':'')+'</button>';
+ $('nav').innerHTML='<div class="groupTitle">HIỆU CHỈNH</div>'+['control','water','dose','sensor','relay'].map(item).join('')+'<div class="groupTitle">THEO DÕI</div>'+item('history')+item('terminal');
+ $('crumbText').innerHTML=icon('arrow')+(['terminal','history'].includes(view)?'Theo dõi':'Hiệu chỉnh')+icon('arrow')+keyNames[view];
+}
+function head(t,p){
+ return '<div class="heading"><div><h1>'+t+'</h1><p>'+p+'</p></div><button data-act="export" class="btn" aria-label="Xuất dữ liệu" title="Xuất dữ liệu">'+icon('export')+'<span class="wide">Xuất dữ liệu</span></button></div>';
+}
+function title(i,t,tail=''){return '<div class="cardTitle"><h2>'+icon(i)+t+'</h2>'+tail+'</div>'}
+const help='<button class="ghost" data-act="guide" title="Hướng dẫn" aria-label="Hướng dẫn mục này">'+icon('help')+'</button>';
+const tabs=(action,list,current)=>'<div class="tabs">'+list.map(([key,text,prefix])=>'<button data-'+action+'="'+key+'" aria-pressed="'+(current===key)+'" class="'+(current===key?'on':'')+'">'+(prefix?'<span class="code">'+prefix+'</span>':'')+text+'</button>').join('')+'</div>';
+const selectButtons=(action,arr,current)=>'<div class="row wrap">'+arr.map(([key,text])=>'<button class="channel '+(current===key?'selected':'')+'" aria-pressed="'+(current===key)+'" data-'+action+'="'+key+'">'+text+'</button>').join('')+'</div>';
+function context(){
+ if(view==='water')return {id:'Y'+pump,name:relays[pump]};
+ if(view==='relay')return {id:'Y'+relay,name:relays[relay]};
+ if(view==='dose')return {id:'CH'+ch,name:dosing[ch]};
+ return {id:sensor,name:sensors[sensor]};
+}
+let countDrops=location.hash==='#drops';
+function draftKey(){
+ const id=context().id;
+ if(view==='dose'&&countDrops)return 'drops-v1-'+id;
+ // Keep previous wiring records in the full history, never preload them into reassigned channels.
+ return view+'-'+id+(/^Y[1-6]$/.test(id)?'-sharedY2Y6':'');
+}
+function data(){return drafts[draftKey()]||{}}
+function field(id,label,unit='',hint='0,00',def=''){
+ return '<label class="field"><span>'+label+'</span><span class="control"><input inputmode="decimal" autocomplete="off" maxlength="16" name="'+id+'" placeholder="'+hint+'" value="'+esc(data()[id]??def)+'">'+(unit?'<i>'+unit+'</i>':'')+'</span></label>';
+}
+function choice(id,label,options){
+ return '<label class="field">'+label+'<select name="'+id+'">'+options.map(([v,text])=>'<option value="'+v+'" '+(v===data()[id]?'selected':'')+'>'+text+'</option>').join('')+'</select></label>';
+}
+function actions(){return '<div class="actions"><button type="button" data-act="clear" class="square" aria-label="Xóa số liệu đang nhập" title="Xóa số liệu đang nhập">'+icon('reset')+'</button><button type="submit" class="btn primary">'+icon('save')+(view==='dose'?'Lưu nhật ký':'Lưu lần đo')+'</button></div>'}
+function resultRows(pairs){return '<dl class="results">'+pairs.map(([label,v])=>'<div><dt>'+label+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>'}
+const metric=(id,label,unit)=>'<div class="metric"><span>'+label+'</span><b id="'+id+'">—</b><small>'+unit+'</small></div>';
+function waterPage(){
+ const three=sharedFeed(pump);
+ return head('Hiệu chỉnh bơm và van xả','Đo riêng nước mẫu Y2, nước cất Y6 và lượng nước xả qua từng van.')+
+ '<div style="margin-bottom:20px">'+selectButtons('pump',waterYs.map(n=>[n,'Y'+n+' · '+relays[n]]),pump)+'</div>'+
+ '<div class="work start"><section class="card panel stack">'+title('water',relays[pump],'<span class="code">'+channel(pump)+'</span>')+
+ (pump===rinseY?msg('Hai lượt, mỗi lượt 10 mL/ly (30 mL tổng). Ngâm 60 giây sau lượt đầu. Lượt hai mở Y3–Y5 khi Y6 bơm. Sau khi Y6 tắt, mỗi van tiếp tục xả theo thời gian riêng rồi mới chạy Y7.','tip'):'')+
+ '<div class="metrics" aria-live="polite">'+metric('total','Tổng thể tích','mL')+metric('rate','Lưu lượng','mL/s')+metric('time','Thời gian gợi ý','s')+'</div><div id="flowDetails"></div>'+
+ '<p class="note">Đo lượng nước thực tế sau khi xung đã kết thúc. Dùng thời gian hoạt động thực tế của thiết bị.</p><button class="btn" data-act="controlSelected">'+icon('control')+'Điều khiển Y'+pump+'</button></section>'+
+ '<form class="card panel formcard" id="entry">'+title('edit','Nhập số đo',help)+
+ '<div class="grid2">'+field('sec',three?'Thời gian bơm':'Thời gian xả','s','Ví dụ 5')+
+ (pump===rinseY?'<label class="field">Mục tiêu mỗi ly<span class="control"><input name="target" value="'+rinseMl+'" readonly><i>mL</i></span></label>':
+ field('target',three?'Mục tiêu mỗi lọ':'Thể tích mục tiêu','mL','Ví dụ 10',three?'5':''))+'</div>'+
+ '<div class="section">'+(three?'<div class="measureLabel">Thể tích thu được <span>· 3 lọ</span></div><div class="grid3">'+vials.map((v,i)=>field('v'+i,'<span class="bottleLabel">'+dot(i)+v+'</span>','mL')).join('')+'</div>':field('v0','Thể tích nước đã xả','mL'))+'</div>'+
+ (three?'<div class="between"><label for="tolerance" class="field">Sai số cho phép mỗi lọ</label><span class="control" style="width:98px"><input name="tol" id="tolerance" inputmode="decimal" maxlength="6" value="'+esc(data().tol??'5')+'"><i>%</i></span></div>':'')+
+ '<div class="resultText" id="feedback" aria-live="polite"></div>'+actions()+'</form></div><div id="recent"></div>';
+}
+// Only the operator can observe the LEDs and motor. Never use these notes as a USB reading or a calibration.
+const observations=Array.from({length:8},()=>({}));
+function observationNote(n){
+ const {input,output,motor,after}=observations[n];
+ if(after==='moving')return msg('Bơm còn chạy sau xung. Ngắt nguồn tải bằng công tắc độc lập. Giữ ngắt nguồn và dừng thử.','error');
+ if(motor==='moving'&&after==='stopped')return msg('Bạn ghi nhận bơm chạy và đã dừng.'+(output==='off'?' Đèn OUT tắt dù bơm quay. Ghi nhận đèn và chuyển động riêng.':'')+' Chưa có phép đo lưu lượng.');
+ if(motor==='moving')return msg('Bạn ghi nhận bơm quay. Chưa xác nhận bơm đã dừng sau xung.','notice');
+ if(input==='on'&&output==='off'&&motor==='still'){
+  const channels=observations.flatMap((v,i)=>v.input==='on'&&v.output==='off'&&v.motor==='still'?['CH'+i]:[]);
+  return msg('IN sáng, OUT tắt, bơm đứng yên.'+(channels.length>1?' Cùng hiện tượng ở '+channels.join(', ')+'.':'')+' Dừng thử. Khi đã ngắt nguồn, kiểm tra dây nguồn chung và dây tải. Đèn IN chưa cho biết điện áp OUT.','notice');
+ }
+ if(output==='on'&&motor==='still')return msg('OUT sáng nhưng bơm đứng yên. Ngắt nguồn trước khi kiểm tra dây và đầu nối bơm.','notice');
+ if(input==='off'&&motor==='still')return msg('IN tắt, bơm đứng yên. Khi đã ngắt nguồn, đối chiếu dây IN'+n+' với GPIO'+pumpPins[n]+' và vị trí jumper.','notice');
+ return '';
+}
+function observationCard(n){
+ const field=(key,label,options)=>'<label class="field">'+label+'<select data-observe="'+key+'"><option value="">Chưa rõ</option>'+
+  Object.entries(options).map(([value,name])=>'<option value="'+value+'"'+(observations[n][key]===value?' selected':'')+'>'+name+'</option>').join('')+'</select></label>';
+ const led={on:'Sáng',off:'Tắt'};
+ return '<section id="observations" class="card panel stack slim" data-channel="'+n+'">'+
+  title('edit','Quan sát CH'+n,'<button type="button" class="link" data-act="clearObservations">Xóa ghi nhận</button>')+
+  '<p class="note">Nhập tay theo lần vừa quan sát. Chỉ lưu trong tab này đến khi tải lại hoặc bo nhận xung mới cho kênh này.</p>'+
+  '<div class="grid2">'+field('input','Đèn IN'+n+' trong xung',led)+field('output','Đèn OUT'+n+' trong xung',led)+
+  field('motor','Bơm trong xung',{moving:'Quay',still:'Đứng yên',detached:'Đã tháo bơm'})+
+  field('after','Bơm sau xung',{stopped:'Đã dừng',moving:'Còn quay'})+'</div>'+
+  '<div id="observationNote" aria-live="polite">'+observationNote(n)+'</div></section>';
+}
+function clearObservations(n){
+ observations[n]={};
+ if($('observations')?.dataset.channel===String(n))$('observations').outerHTML=observationCard(n);
+}
+function dosePage(){
+ const unit=countDrops?'giọt':'mL';
+ const endpoint=(k,label)=>'<div class="stack section"><h3>'+label+'</h3><div class="grid4">'+field(k,'Thời gian','ms','—')+[1,2,3].map(n=>field(k+n,'Lần '+n,unit)).join('')+'</div></div>';
+ const tiles=dosing.slice(1).map((name,i)=>'<button class="doseTile" data-ch="'+(i+1)+'" aria-pressed="'+(i+1===ch)+'"><b><span class="dot"></span>CH'+(i+1)+'</b><small>'+name.split(' · ')[0]+' · GPIO'+pumpPins[i+1]+'</small><span class="calState"></span></button>').join('');
+ return head('Hiệu chỉnh 7 bơm nhu động','COM11 gửi xung qua EITEK. COM8 lưu riêng dữ liệu theo giọt và theo thể tích.')+
+ '<div class="stack dosePanel">'+
+ '<div class="between wrap">'+selectButtons('unit',[['drops','Đếm giọt'],['ml','Đo mL']],countDrops?'drops':'ml')+
+ '<a href="waterbench-test.html#no2" target="_blank" rel="noopener">Thử quy trình NO₂ theo giọt ↗</a></div>'+
+ (countDrops?msg('Để thử NO₂, hiệu chỉnh riêng CH1 và CH2. Đếm số giọt thực ra ở đầu ống sau mỗi xung. Chỉ tính theo thời gian, không có cảm biến đếm giọt. Khi đổi đầu ống hoặc chất lỏng, kiểm tra lại. Ngắt cả hai cổng trước khi chuyển trang.'):'')+
+ '<section class="card panel stack slim"><div class="grid2 ports">'+
+ '<div class="portLine"><div><b>COM11 · EITEK</b><small id="readTime"></small></div><button data-act="status" class="btn">'+icon('reset')+'Đọc trạng thái</button></div>'+
+ '<div class="portLine"><div><b>COM8 · ESP32-S3</b><small id="slaveInfo"></small></div><button data-act="readCal" id="readCal" class="btn">'+icon('reset')+'Đọc 7 kênh</button></div></div>'+
+ '<details class="section"><summary>Trạng thái EITEK và nhật ký USB</summary><div id="signals" class="liveStrip"></div><div id="activity"></div></details></section>'+
+ '<div class="between wrap"><h2>Chọn kênh</h2><strong id="calCount"></strong></div><div class="doseGrid">'+tiles+'</div>'+
+ '<div class="work start"><div class="stack">'+
+ '<section class="card panel stack slim">'+title('plug',outputName('dose',ch),tag('GPIO'+pumpPins[ch],'teal'))+
+ '<p class="note">Nguồn MOSFET riêng. Giữ ngắt 12 V đến khi đã kiểm tra mức tắt tại mạch công suất khi tháo bơm. GPIO không xác nhận bơm đã dừng.</p>'+
+ pulseFields(false,ch)+
+ '<div class="chips">'+[['lo','Mốc ngắn'],['hi','Mốc dài'],['check','Kiểm tra']].map(([k,l])=>'<button data-time="'+k+'" title="Chỉ điền thời gian">'+l+'</button>').join('')+'</div></section>'+
+ observationCard(ch)+
+ '<section class="card panel stack slim">'+title('disk','Hiệu chỉnh trên COM8',tag('CH'+ch,'teal'))+
+ '<div id="chInfo" class="note"></div><div id="calNote" aria-live="polite"></div></section></div>'+
+ '<form class="card panel stack" id="entry">'+title('dose','Số đo CH'+ch,help)+
+ '<p class="note">Dùng nước sạch. Chọn hai mốc cách nhau ít nhất 500 ms, mỗi mốc đo 3 lần. Độ phân tán và sai số kiểm tra tối đa 5%.'+(countDrops?' Chọn mốc ngắn cho số giọt bằng hoặc thấp hơn mục tiêu và mốc dài cao hơn. Ghi số nguyên, không nhập lưu lượng mL/phút.':'')+'</p>'+
+ endpoint('lo','1. Mốc ngắn')+endpoint('hi','2. Mốc dài')+
+ '<div class="stack section"><h3>3. Kiểm tra giữa hai mốc</h3><div class="grid2">'+field('check','Thời gian kiểm tra','ms','—')+field('measured',countDrops?'Số giọt đếm được':'Thể tích thực đo',unit)+'</div></div>'+
+ field('target',countDrops?'Thử tính thời gian cho số giọt (tùy chọn)':'Thể tích cần tra cứu (tùy chọn)',unit,'Trong khoảng đã đo')+
+ '<div id="feedback" class="stack" aria-live="polite"></div>'+actions()+
+ '<div class="section stack slim"><button class="btn primary" type="button" id="writeCal" data-act="writeCal" disabled>'+icon('disk')+'Ghi CH'+ch+' vào COM8</button><small id="writeHint"></small></div></form></div></div><div id="recent"></div>';
+}
+function sensorPage(){
+ const isPH=sensor==='ph',isTds=sensor==='tds';
+ let form='';
+ if(isPH)form='<div class="grid2">'+field('ph1','Dung dịch chuẩn 1','pH','—')+field('v1','Điện áp lần 1','V','—')+field('ph2','Dung dịch chuẩn 2','pH','—')+field('v2','Điện áp lần 2','V','—')+'</div>'+
+ field('scale','Hệ số WQ_ADC1_SCALE của bo','','Nhập hệ số đã xác định')+field('sample','Điện áp mẫu kiểm tra (tùy chọn)','V','—');
+ else if(isTds)form=field('ref','Nồng độ dung dịch chuẩn','ppm','—')+'<div class="grid2">'+field('v','Điện áp GPIO2','V','—')+field('temp','Nhiệt độ dung dịch','°C','—')+'</div>'+field('scale','Hệ số WQ_ADC2_SCALE của bo','','Nhập hệ số đã xác định');
+ else form='<div class="grid2">'+field('actual','PT100 hiển thị','°C','—')+field('ref','Nhiệt kế chuẩn','°C','—')+'</div>';
+ const source=isPH?'slave_gpio1_v':isTds?'slave_gpio2_v':'temp_c';
+ return head('Hiệu chỉnh cảm biến','Đối chiếu với mẫu chuẩn và tính hệ số cho từng cảm biến.')+tabs('sensor',Object.entries(sensors),sensor)+
+ '<div class="grid2 split start"><form class="stack panel card" id="entry">'+title('sensor',isPH?'pH · DFRobot V2 · GPIO1':isTds?'TDS · DFRobot · GPIO2':'PT100 · MAX31865',help)+
+ '<p class="note">Đọc <code>'+source+'</code> trên WaterBench khi tín hiệu đã ổn định.'+(sensor==='temp'?' Đặt cả hai đầu đo trong cùng môi trường.':' Dùng điện áp do bo phụ gửi về, trước khi nhân hệ số ADC.')+'</p>'+form+actions()+'</form>'+
+ '<section class="stack panel card">'+title('diagram','Kết quả tính')+'<div id="feedback" class="stack" aria-live="polite"></div>'+
+ '<div class="section stack"><h3>Dữ liệu Serial gần nhất</h3><div id="sensorReading" class="note subtle"></div>'+
+ '<button class="btn" data-act="status">'+icon('reset')+'Đọc từ EITEK</button><div class="row wrap" id="sensorCapture"></div><div id="usbMessage"></div><button class="link" data-page="terminal">Xem cổng Serial '+icon('next')+'</button></div></section></div><div id="recent"></div>';
+}
+function relayPage(){
+ const prior=relay===1?'Y1 đã từng đóng và làm đèn tải lóe khi thả RST, dù ứng dụng giữ LOW. Không xem trạng thái tắt sau khởi động là bảo đảm an toàn.':relay===2?'Đèn Y2 trên bo từng lóe khi bật nguồn ngoài, chưa thấy đèn tải sáng. Chưa xác định rơ-le nào phát tiếng tạch.':'Chưa xác nhận tiếp điểm bằng tải. Đèn trên bo không đủ để kết luận.';
+ const observed=[['','Chưa rõ'],['on','Đóng'],['off','Mở']];
+ return head('Rơ-le & đèn','Đối chiếu kênh EITEK và ghi kết quả quan sát tiếp điểm.')+'<div class="stack">'+
+ selectButtons('relay',gpio.slice(1).map((x,i)=>[i+1,'Y'+(i+1)]),relay)+
+ '<div class="grid2 split start"><section class="stack card panel">'+title('relay','Y'+relay+' · '+relays[relay],tag('GPIO'+gpio[relay]))+resultRows([['Bo điều khiển','EITEK-WERS3-8IO-4AI'],['Chân chung',channel(relay).split(' · ')[2]],['Nhóm đầu ra',relay<=4?'Y1 – Y4':relay<=7?'Y5 – Y7':'Y8']])+
+ msg(prior,relay<3?'notice':'tip')+'<p class="note">Ba COM độc lập. Chỉ ghi điều bạn đã quan sát. Không suy đoán tiếp điểm từ đèn báo hoặc tiếng tạch. Lệnh chạy xung không cho phép đặt trực tiếp HIGH hoặc LOW.</p>'+(!outputAssigned(relay)?'':'<button class="btn" data-act="controlSelected">'+icon('control')+'Điều khiển Y'+relay+'</button>')+'</section>'+
+ (!outputAssigned(relay)?'<div class="card panel">'+msg('Y1 bỏ trống vì có thể kích lúc khởi động. Không đấu tải.','notice')+'</div>':
+ '<form class="stack panel card" id="entry">'+title('edit','Ghi nhận tiếp điểm',help)+'<div class="grid2">'+choice('low','Khi GPIO ở LOW',observed)+choice('high','Khi GPIO ở HIGH',observed)+'</div>'+
+ choice('flash','Lúc bật nguồn hoặc thả RST',[['','Chưa quan sát'],['load','Tải đã hoạt động thoáng qua'],['led','Chỉ thấy đèn báo trên bo lóe'],['none','Không thấy lóe trong lần này']])+
+ '<label class="field">Ghi chú<textarea name="note" rows="2" maxlength="300" placeholder="Nguồn đang dùng, dấu hiệu đã thấy…">'+esc(data().note)+'</textarea></label><div id="feedback" aria-live="polite"></div>'+actions()+'</form>')+'</div></div><div id="recent"></div>';
+}
+// Measurements are entered as decimal strings. Accept either decimal separator, never grouping.
+function readField(k,min,max,digits=3,optional=false){
+ const el=$('entry').elements.namedItem(k),s=el.value.trim();
+ if(!s){if(optional)return null;throw {k,empty:true,text:'Còn thiếu số đo. Hãy điền ô được đánh dấu.'}}
+ const v=Number(s.replace(',','.'));
+ if(!/^-?\d+(?:[.,]\d+)?$/.test(s)||s.split(/[.,]/)[1]?.length>digits||!Number.isFinite(v)||v<min||v>max){
+  const range=fmt(min,6)+' đến '+fmt(max,6);
+  throw {k,text:'Ô được đánh dấu cần '+(digits?'giá trị từ '+range+', tối đa '+digits+' chữ số thập phân.':'số nguyên từ '+range+'.')+' Không dùng dấu phân cách hàng nghìn.'};
+ }
+ return v;
+}
+function waterCalc(box){
+ const three=sharedFeed(pump),count=three?3:1;
+ const sec=readField('sec',.001,86400),ms=Math.round(sec*1000);
+ const volumes=Array.from({length:count},(_,i)=>readField('v'+i,0,100000));
+ const total=volumes.reduce((a,b)=>a+b,0),rate=total/sec;
+ $('total').textContent=fmt(total);$('rate').textContent=fmt(rate);
+ $('flowDetails').innerHTML=resultRows(volumes.map((v,i)=>[three?dot(i)+' '+vials[i]:'Lưu lượng kênh',fmt(v/sec,5)+' mL/s']));
+ const target=pump===rinseY?rinseMl:readField('target',.001,100000,3,true);
+ const tol=three&&target!==null?readField('tol',0,99.99,2):null;
+ const rows=[['Thời gian đo',fmt(sec)+' s'],...volumes.map((v,i)=>[three?'Lọ '+vials[i]:'Thu được',fmt(v)+' mL']),['Lưu lượng tổng',fmt(rate,5)+' mL/s']];
+ if(three)volumes.forEach((v,i)=>rows.push(['Lưu lượng '+vials[i],fmt(v/sec,5)+' mL/s']));
+ const out={summary:fmt(total)+' mL trong '+fmt(sec)+' s',rows,status:'Đã đo'};
+ if(volumes.includes(0)){
+  out.status='Kiểm tra dòng nước';
+  box.innerHTML=msg('Có nhánh không thu được nước. Kiểm tra đường ống trước khi tính thời gian.','notice');return out;
+ }
+ if(target===null){
+  box.innerHTML=msg('Đã tính lưu lượng. Nhập mục tiêu để ước tính thời gian hoạt động.');return out;
+ }
+ // A single pulse has to suit all outlets. Minimize the maximum relative error
+ // between the fastest and slowest outlet, testing both adjacent integer milliseconds.
+ const ideal=2*target*ms/(Math.min(...volumes)+Math.max(...volumes));
+ const worst=t=>Math.max(...volumes.map(v=>Math.abs(v*t/ms-target)/target*100));
+ const a=Math.max(1,Math.floor(ideal)),b=Math.max(1,Math.ceil(ideal));
+ const best=worst(a)<worst(b)?a:b,err=worst(best);
+ const preds=volumes.map(v=>v*best/ms);
+ rows.push(['Mục tiêu'+(three?' mỗi lọ':''),fmt(target)+' mL']);
+ if(three)rows.push(['Dung sai',fmt(tol)+' %']);
+ let result;
+ if(three&&err>tol+1e-9){
+  result=msg('Không có thời gian chung đạt ±'+fmt(tol)+'%. Sai số nhỏ nhất ở lọ lệch nhất là '+fmt(err,3)+'%. Cần cân lại ba nhánh rồi đo lại.','notice');out.status='Lệch nhánh';
+ }else if(pump===rinseY&&best>=10000){
+  result=msg('Không đủ thời gian để xả sau lượt hai. Thời gian Y6 cộng thời gian xả của mỗi van phải trong giới hạn 10 giây.','notice');out.status='Ngoài giới hạn';
+ }else if(best<250||best>10000){
+  result=msg('Thời gian tính được nằm ngoài giới hạn xung thử 250–10.000 ms. Kiểm tra lại mục tiêu và lưu lượng.','notice');out.status='Ngoài giới hạn';
+ }else{
+  $('time').textContent=fmt(best/1000);
+  rows.push(['Gợi ý',fmt(best)+' ms']);
+  preds.forEach((v,i)=>rows.push(['Dự kiến '+(three?vials[i]:''),fmt(v,5)+' mL']));
+  out.summary+=' · Gợi ý '+fmt(best/1000)+' s';
+  result=msg('<b>Dự kiến '+fmt(best)+' ms</b> · '+preds.map((v,i)=>(three?vials[i]+' ':'')+fmt(v)+' mL').join(' · ')+'. Đo lại để xác nhận.','ok');
+  if(pump===rinseY)result+=msg('Sau khi đo lại đủ 10 mL mỗi ly, nhập <b>'+best+' ms</b> vào FILL_MS của cả 3 cấu hình rửa. Thời gian xả thêm của mỗi van tối đa '+(10000-best)+' ms. Trang không tự ghi cấu hình lên bo.','tip');
+ }
+ rows.push(['Sai số lớn nhất ở thời gian gần nhất',fmt(err,4)+' %']);
+ box.innerHTML=result;return out;
+}
+// Ordered COM8 snapshot. Each channel has two endpoints and a separate check.
+function readDropRow(rows,line){
+ const match=/^DROP CH([1-7])((?: \d{1,5}){6})$/.exec(line);
+ if(!match||+match[1]!==rows.length+1)return false;
+ const values=match[2].trim().split(' ').map(Number);
+ const [a,x,b,y,c,z]=values,verified=values.some(Boolean);
+ if(verified){
+  if(a<250||b>10000||b-a<500||c<=a||c>=b||!x||y<=x||y>65535||z<=x||z>=y)return false;
+  const expected=x*(b-a)+(c-a)*(y-x);
+  if(Math.abs(expected-z*(b-a))*100>expected*5)return false;
+ }
+ rows.push({verified,draft:false,values});
+ return true;
+}
+function dropMs(row,count){
+ if(!row?.verified)return 0;
+ const [a,x,b,y]=row.values;
+ if(!Number.isInteger(count)||count<x||count>y)return 0;
+ const ms=a+Math.round((count-x)*(b-a)/(y-x)),expected=x*(b-a)+(ms-a)*(y-x);
+ return Math.abs(expected-count*(b-a))*100<=expected*5?ms:0;
+}
+function doseCalc(box){
+ const unit=countDrops?' giọt':' µL';
+ const amount=k=>countDrops?readField(k,1,65535,0):Math.round(readField(k,.001,65.535)*1000);
+ function endpoint(k){
+  const ms=readField(k,250,10000,0);
+  const vals=[1,2,3].map(n=>amount(k+n));
+  const sum=vals.reduce((a,b)=>a+b,0),spread=Math.max(...vals)-Math.min(...vals);
+  return {ms,vals,mean:Math.floor((sum+1)/3),percent:spread*300/sum,ok:spread*300<=sum*5};
+ }
+ const a=endpoint('lo'),b=endpoint('hi');
+ if(b.ms-a.ms<500)throw {k:'hi',text:'Mốc dài phải lớn hơn mốc ngắn ít nhất 500 ms.'};
+ const rows=[['Trung bình mốc ngắn',fmt(a.mean)+unit],['Độ phân tán mốc ngắn',fmt(a.percent)+'%'],['Trung bình mốc dài',fmt(b.mean)+unit],['Độ phân tán mốc dài',fmt(b.percent)+'%']];
+ box.innerHTML=resultRows(rows);
+ function rejected(reason){
+  box.innerHTML+=msg(reason,'notice');
+  return {summary:reason,rows,status:'Cần đo lại'};
+ }
+ if(!a.ok||!b.ok)return rejected('Độ phân tán vượt 5% ở '+(!a.ok&&!b.ok?'cả hai mốc.':a.ok?'mốc dài.':'mốc ngắn.'));
+ if(a.mean>=b.mean)return rejected('Giá trị trung bình mốc dài phải lớn hơn mốc ngắn.');
+ const check=readField('check',a.ms+1,b.ms-1,0),measured=amount('measured');
+ const span=b.ms-a.ms,dv=b.mean-a.mean;
+ if(countDrops){
+  const exact=a.mean*span+(check-a.ms)*dv,diff=Math.abs(measured*span-exact);
+  rows.push(['Dự kiến',fmt(exact/span)+' giọt'],['Đã đếm',measured+' giọt'],['Sai số kiểm tra',fmt(diff*100/exact,3)+'%']);
+  box.innerHTML=resultRows(rows);
+  if(measured<=a.mean||measured>=b.mean||diff*100>exact*5)return rejected('Số giọt kiểm tra phải nằm giữa hai mốc và sai số không quá 5%.');
+  const stored=[a.ms,a.mean,b.ms,b.mean,check,measured];
+  const target=readField('target',a.mean,b.mean,0,true);
+  if(target!==null){
+   const ms=dropMs({verified:true,values:stored},target);
+   if(!ms)return rejected('Không thể làm tròn thời gian cho số giọt này trong sai số cho phép.');
+   rows.push([target+' giọt · Ước tính',ms+' ms']);
+  }
+  const profile={channel:ch,drops:[ch,a.ms,...a.vals,b.ms,...b.vals,check,measured],stored};
+  box.innerHTML=resultRows(rows)+msg('Đạt điều kiện lưu hiệu chỉnh giọt trên COM8.','ok');
+  return {summary:a.mean+' – '+b.mean+' giọt · Sai số '+fmt(diff*100/exact,3)+'%',rows,profile,status:'Đạt trên số đo'};
+ }
+ const expected=t=>a.mean+Math.floor(((t-a.ms)*dv+Math.floor(span/2))/span);
+ const pred=expected(check),diff=Math.abs(pred-measured);
+ rows.push(['Dự kiến ở '+fmt(check)+' ms',fmt(pred)+' µL'],['Đo độc lập',fmt(measured)+' µL'],['Sai số',fmt(diff*100/pred,4)+'%']);
+ box.innerHTML=resultRows(rows);
+ if(diff*100>pred*5)return rejected('Sai số kiểm tra vượt 5%. Chưa đạt yêu cầu.');
+ const target=readField('target',a.mean/1000,b.mean/1000,3,true);
+ if(target!==null){
+  const u=Math.round(target*1000),t=a.ms+Math.floor(((u-a.mean)*span+Math.floor(dv/2))/dv);
+  if(Math.abs(expected(t)-u)*100>u*5)throw {k:'target',text:'Làm tròn đến mili giây gây sai số vượt 5%. Chọn lại thể tích.'};
+  rows.push(['Thời gian cho '+fmt(target)+' mL',fmt(t)+' ms']);
+ }
+ box.innerHTML=resultRows(rows)+msg('Đạt tiêu chí tính toán của firmware.','ok');
+ const profile={channel:ch,fit:[ch,a.ms,...a.vals,b.ms,...b.vals],verify:[ch,check,measured],stored:[a.ms,a.mean,b.ms,b.mean,check,measured]};
+ return {summary:fmt(a.mean)+' – '+fmt(b.mean)+' µL · Sai số '+fmt(diff*100/pred)+'%',rows,profile,status:'Đạt trên số đo'};
+}
+function sensorCalc(box){
+ let value,rows,summary;
+ if(sensor==='ph'){
+  const a=readField('ph1',0,14),u=readField('v1',0,3.3,6),b=readField('ph2',0,14),v=readField('v2',0,3.3,6),gain=readField('scale',.000001,10000,6);
+  if(a===b||u===v)throw {k:a===b?'ph2':'v2',text:'Hai mẫu chuẩn phải có pH khác nhau và cho điện áp khác nhau.'};
+  const slope=(b-a)/((v-u)*gain),offset=a-slope*u*gain;
+  const sample=readField('sample',Math.min(u,v),Math.max(u,v),6,true);
+  rows=[['WQ_PH_SLOPE',slope.toPrecision(9)],['WQ_PH_OFFSET',offset.toPrecision(9)]];
+  summary='Hệ số góc '+fmt(slope,7)+' · Hệ số chặn '+fmt(offset,7);
+  if(sample!==null)rows.push(['pH kiểm tra',fmt(sample*gain*slope+offset)]);
+  value='Đối chiếu lại bằng mẫu chuẩn độc lập trong khoảng đã đo.';
+ }else if(sensor==='tds'){
+  const ref=readField('ref',.001,1000),u=readField('v',.000001,3.3,6),t=readField('temp',0,50),scale=readField('scale',.000001,10000,6);
+  const raw=u*scale;
+  if(raw>=2.3)throw {k:'v',text:'Điện áp sau khi nhân hệ số ADC phải nhỏ hơn 2,3 V.'};
+  const v=raw/(1+.02*(t-25)),factor=ref/(.5*(133.42*v**3-255.86*v**2+857.39*v));
+  rows=[['Điện áp đã bù nhiệt',fmt(v,6)+' V'],['WQ_TDS_FACTOR',factor.toPrecision(9)]];
+  summary='Hệ số TDS '+fmt(factor,8)+' ở '+fmt(t)+' °C';value='Đối chiếu lại với dung dịch chuẩn khác trong dải 0–1.000 ppm.';
+ }else{
+  const actual=readField('actual',-200,850),ref=readField('ref',-200,850),offset=ref-actual;
+  rows=[['PT100',fmt(actual)+' °C'],['Nhiệt kế chuẩn',fmt(ref)+' °C'],['Bù tham khảo',fmt(offset)+' °C']];
+  summary='Chênh lệch cần bù '+fmt(offset)+' °C';value='Độ bù bằng nhiệt độ chuẩn trừ số đọc. Kiểm tra thêm ở nhiệt độ khác trước khi áp dụng.';
+ }
+ box.innerHTML=resultRows(rows)+msg(value);
+ return {summary,rows,status:'Tham khảo'};
+}
+function relayCalc(box){
+ const f=$('entry').elements;
+ const low=f.low.value,high=f.high.value,flash=f.flash.value;
+ if(!low&&!high&&!flash)throw {empty:true,k:'low',text:'Chọn ít nhất một quan sát trước khi lưu.'};
+ const active=low==='on'&&high==='off'?'LOW':low==='off'&&high==='on'?'HIGH':'';
+ const rows=[['GPIO ở LOW',f.low.selectedOptions[0].text],['GPIO ở HIGH',f.high.selectedOptions[0].text],['Khởi động',f.flash.selectedOptions[0].text]];
+ const summary=active?'Kích '+active:'Chưa xác định mức kích';
+ rows.push(['Kết quả',summary]);
+ box.innerHTML=msg(summary+'. '+(flash==='load'||flash==='led'?'Có dấu hiệu kích lúc khởi động. Giữ tải cách ly.':'Kết quả áp dụng cho lần quan sát này.'),flash==='load'||flash==='led'?'notice':'tip');
+ return {summary:summary+' · '+f.flash.selectedOptions[0].text,rows,status:flash==='load'||flash==='led'?'Cần kiểm tra':'Đã ghi nhận'};
+}
+function calculate(submit=false){
+ const form=$('entry'),box=$('feedback');
+ if(!form)return;
+ box.innerHTML='';
+ form.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
+ if(view==='water'){
+  ['total','rate','time'].forEach(k=>$(k).textContent='—');
+  $('flowDetails').innerHTML='';
+ }
+ try{
+  return ({water:waterCalc,dose:doseCalc,sensor:sensorCalc,relay:relayCalc})[view](box);
+ }catch(e){
+  if(!e.k)throw e;
+  const el=form.elements[e.k];
+  if(submit||!e.empty){
+   (el.closest('.control')||el).classList.add('bad');
+   box.innerHTML+=msg(esc(e.text),'error');
+   if(submit)el.focus();
+  }else{
+   const tips={water:sharedFeed(pump)?'Y'+pump+' chia cố định sang 3 ly. Nhập số đo của cả 3 lọ trong cùng một lần bơm.':'Đo riêng lượng nước xả của kênh đã chọn. Thời gian ước tính không xác nhận lọ đã cạn.',dose:'Điền đủ ba lần đo mỗi mốc và phép kiểm tra riêng để đánh giá độ lặp lại.',sensor:sensor==='ph'?'Dùng hai dung dịch chuẩn pH khác nhau. Hệ số ADC phải lấy từ cấu hình đã xác định cho bo.':sensor==='tds'?'Nhập dung dịch chuẩn đến 1.000 ppm và nhiệt độ thực tế từ 0 đến 50 °C.':'Chênh lệch nhiệt độ sẽ hiển thị sau khi nhập cả hai số đo.',relay:'Chọn kết quả quan sát ở cả LOW và HIGH để xác định mức kích.'};
+   box.innerHTML+=msg(tips[view]);
+  }
+ }
+}
+function currentFields(){
+ return Object.fromEntries(new FormData($('entry')));
+}
+function saveEntry(onBoard=false){
+ const calc=calculate(true);
+ if(!calc)return;
+ const fields=currentFields();
+ const ctx=context();
+ const label=view==='sensor'?ctx.name:ctx.id+' · '+ctx.name;
+ const inputs=Array.from($('entry').elements).filter(el=>el.name&&el.value.trim()).map(el=>{
+  const label=el.closest('label');
+  const prefix=view==='dose'&&/^(lo|hi)/.test(el.name)?(el.name.startsWith('lo')?'Mốc ngắn · ':'Mốc dài · '):'';
+  const name=prefix+(label?label.firstChild.textContent:'Sai số cho phép mỗi lọ');
+  const unit=el.closest('.control')?.querySelector('i')?.textContent||'';
+  return [name,el.tagName==='SELECT'?el.selectedOptions[0].text:(el.value+' '+unit).trim()];
+ });
+ const rec={date:new Date().toISOString(),view,key:draftKey(),label,fields,inputs,...calc};
+ if(onBoard)rec.status='Đã xác minh COM8';
+ logs.unshift(rec);
+ if(view==='water'){
+  const remain={...fields};delete remain.v0;delete remain.v1;delete remain.v2;
+  drafts[draftKey()]=remain;
+ }else if(view!=='dose')drafts[draftKey()]={};
+ persist();render(false);
+ toast(saved?'Đã lưu '+label+' vào nhật ký.':'Đã ghi tạm. Hãy xuất nhật ký để giữ số đo.');
+}
+function recordList(items){
+ if(!items.length)return '<div class="empty">'+icon('history')+'<span>Chưa có lần đo nào. Lưu số đo để xem lại tại đây.</span></div>';
+ return items.map(r=>'<button class="listrow" data-record="'+logs.indexOf(r)+'"><span><b>'+esc(r.label)+'</b><small>'+esc(r.summary)+'</small></span>'+tag(esc(r.status),['Cần kiểm tra','Cần đo lại','Lệch nhánh','Kiểm tra dòng nước','Ngoài giới hạn'].includes(r.status)?'amber':'teal')+'<time>'+stamp(r.date)+'</time>'+icon('arrow')+'</button>').join('');
+}
+function recent(){
+ const list=logs.filter(r=>r.key===draftKey());
+ return '<section class="card history">'+title('history','Lần đo gần đây '+tag(list.length),'<button class="link" data-page="history">Xem tất cả '+icon('next')+'</button>')+recordList(list.slice(0,3))+'</section>';
+}
+function historyPage(){
+ const items=logs.filter(r=>filter==='all'||r.view===filter);
+ return head('Nhật ký đo','Xem lại số đo, kết quả tính và ghi chú theo từng thiết bị.')+
+ tabs('filter',[['all','Tất cả'],...['water','dose','sensor','relay'].map(k=>[k,keyNames[k]])],filter)+
+ '<section class="card history">'+title('history','Kết quả đã lưu '+tag(items.length))+recordList(items)+'</section>';
+}
+function recordDetail(i){
+ const r=logs[i];
+ if(!r)return;
+ const clean=pairs=>pairs.map(([k,v])=>[esc(k),esc(v)]);
+ modal(esc(r.label),'<div class="between wrap">'+tag(esc(r.status))+'<small>'+stamp(r.date)+'</small></div><h3>Số liệu nhập</h3>'+resultRows(clean(r.inputs))+'<h3>Kết quả</h3>'+resultRows(clean(r.rows))+'<div class="between"><button class="link" style="color:#a64130" data-delete="'+i+'">Xóa lần đo</button><button class="btn" data-act="close">Đóng</button></div>');
+}
+function exportDialog(){
+ modal('Xuất dữ liệu',logs.length?'<p>Xuất toàn bộ '+logs.length+' lần đo đã lưu trên máy này, gồm số liệu gốc và kết quả tính. Bản nháp chưa lưu không có trong tệp.</p><div class="grid2"><button class="btn primary" data-export="csv">'+icon('file')+'CSV cho Excel</button><button class="btn" data-export="json">'+icon('file')+'JSON</button></div>':'<p>Nhật ký đang trống. Nhập số liệu và chọn <b>Lưu lần đo</b> trước khi xuất tệp CSV hoặc JSON.</p><button class="btn" data-act="close">Đã hiểu</button>');
+}
+function exportData(type){
+ const csvCell=v=>{let s=String(v??'');if(/^\s*[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+ const flatten=arr=>arr.map(([k,v])=>k+' = '+v).join(' | ');
+ const rows=[['Thời gian (UTC)','Nhóm','Thiết bị','Trạng thái','Kết quả','Dữ liệu gốc','Chi tiết'],...logs.map(r=>[r.date,keyNames[r.view],r.label,r.status,r.summary,flatten(r.inputs),flatten(r.rows)])];
+ const body=type==='csv'?'\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'):JSON.stringify({format:'WaterBench/1',logs},null,2);
+ const url=URL.createObjectURL(new Blob([body],{type:type==='csv'?'text/csv;charset=utf-8':'application/json'}));
+ const a=document.createElement('a');
+ a.href=url;a.download='WaterBench-'+new Date().toISOString().slice(0,10)+'.'+type;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);$('modal').close();
+}
+function guide(){
+ const steps={
+ control:['Xác nhận thiết bị đã cách ly an toàn trước khi mở USB. Chọn cổng EITEK, trước đây là COM11. Đọc trạng thái để kiểm tra đúng firmware, liên kết, ARM và kênh đang bật.','Chọn Y2–Y8 cho bo chính hoặc CH1–CH7 cho bo phụ. Y1 bỏ trống và CH8 dự phòng bị khóa. Chọn thời gian 250–10.000 ms. Xung là lệnh chạy có giới hạn, không đặt được mức điện GPIO trực tiếp.','Chỉ xác nhận chạy khi đã kiểm tra bảo vệ nguồn và tải. Nút DỪNG gửi stop cho toàn hệ thống và có thể làm gián đoạn mẻ. Dừng qua USB không thay thế ngắt nguồn vật lý.','Đối chiếu phản hồi với thiết bị thật. Khi xung kết thúc, đọc lại trạng thái. Đợi ARM hết hạn hoặc yêu cầu dừng khi thích hợp. Bấm Nhập số đo để ghi kết quả.'],
+ water:['Chọn Y2 để đo bơm nước mẫu, Y6 cho bơm nước cất rửa ly, Y3–Y5 cho van xả NO₂, NO₃, NH₃ hoặc Y7 để đo xả tổng. Dùng số liệu thu với nước sạch, ống đã đầy nước và không có bọt khí.','Nhập thời gian thực tế bằng giây và thể tích bằng mL. Với Y2 và Y6, mỗi bơm cấp đồng thời cả ba ly. Đo riêng NO₂, NO₃ và NH₃ trong cùng một lần chạy. Nhập 0 nếu một lọ không nhận nước.','Có thể để trống mục tiêu nếu chỉ đo lưu lượng. Khi có mục tiêu, trang giả định lưu lượng ổn định. Trang chọn thời gian chung sao cho lọ lệch nhiều nhất cũng gần mục tiêu nhất có thể. Dung sai 5% là gợi ý có thể sửa.','Lưu từng lần đo. Nên đo lặp lại và so sánh dự kiến với thực tế. Nếu nhánh lệch quá mức, thay đổi thời gian chung sẽ không cân bằng ba lọ.'],
+ dose:['Kết nối COM11 và COM8 khi đã cách ly tải. Đọc cả hai bo rồi chọn đúng kênh CH1–CH7 trên bo phụ. Không dùng hóa chất để thử ban đầu. Chỉ ghi phép đo hoàn tất, bỏ lượt bị gián đoạn.','Chọn hai mốc thời gian trong khoảng 250–10.000 ms. Nhập 3 thể tích ở mỗi mốc theo mL, chính xác đến 0,001 mL.','Dùng lần đo riêng có thời gian nằm giữa hai mốc để kiểm tra. Tiêu chí 5% áp dụng cho độ phân tán và sai số kiểm tra theo firmware.','Ô tra cứu chỉ tính thời gian trong vùng đã đo. Lưu nhật ký giữ số đo trong trình duyệt. Ghi vào COM8 sẽ thay thế hệ số của kênh sau khi bạn xác nhận. Kiểm tra kết quả đọc lại trên bo.'],
+ sensor:['Dùng số đọc ổn định từ bo phụ và giá trị mẫu chuẩn thực tế. Không lấy giá trị INVALID hoặc dữ liệu cũ sau khi mất liên kết.','pH dùng đường thẳng qua hai điểm chuẩn theo điện áp đã nhân hệ số ADC. TDS dùng đa thức của firmware sau bù nhiệt về 25 °C. Không tự điền hệ số ADC nếu chưa biết.','Với PT100, so sánh với nhiệt kế chuẩn ở cùng vị trí. Số bù chỉ để tham khảo. Kiểm tra kết quả trên mẫu độc lập.'],
+ relay:['Chọn kênh Y theo nhãn trên bo. COM1 dùng cho Y1–Y4, COM2 cho Y5–Y7 và COM3 cho Y8.','Chỉ ghi trạng thái tiếp điểm nếu đã xác định được. Chọn “Chưa rõ” khi chỉ có tín hiệu đèn hoặc tiếng tạch.','Ghi hiện tượng khi bật nguồn hoặc reset riêng với mức kích điều khiển. Không cần thử lại để điền nhật ký.'],
+ history:['Chọn nhóm thiết bị để lọc, bấm vào một lần đo để xem chi tiết hoặc xóa mục đó.','Dữ liệu nằm trong trình duyệt này. Xuất toàn bộ nhật ký ra CSV hoặc JSON trước khi chuyển máy, di chuyển tệp HTML hoặc xóa dữ liệu trình duyệt.'],
+ terminal:['Chọn Đọc trạng thái để gửi status tới EITEK ở 115200 baud. Chỉ dữ liệu mới từ cổng USB được dùng để cho phép thử xung.','Chỉ mở cổng khi bo đã cách ly tải, chỉ cắm USB dữ liệu. Chọn đúng cổng của EITEK trong hộp thoại trình duyệt.','Nếu không nhận được trạng thái, kiểm tra đúng cổng, firmware và cửa sổ khác có đang giữ cổng không.']
+ };
+ modal('Hướng dẫn · '+keyNames[view],'<ol>'+steps[view].map(x=>'<li>'+x+'</li>').join('')+'</ol>'+msg('Trang gửi lệnh tới thiết bị thật. Không kết nối tải để kiểm tra reset. Y1 từng đóng thoáng qua khi thả RST.','notice')+'<button class="btn primary" data-act="close">Đã hiểu</button>');
+}
+let bank='out',outId=sampleY,doseId=1,duration='250',live=null,transaction=null,notice='',noticeKind='tip',activity=[],sending=false;
+const selected=()=>bank==='out'?outId:doseId;
+const outputName=(b,n)=>(b==='out'?'Y':'CH')+n+' · '+(b==='out'?relays[n]:dosing[n]);
+const maxTime=10000;
+function pulseCommand(b,n,ms){
+ if(!Number.isInteger(n)||!Number.isInteger(ms)||ms<250||ms>maxTime)return '';
+ if(b==='dose'&&n>=1&&n<=7)return 'calpulse '+n+' '+ms;
+ if(b==='out'&&outputAssigned(n))return 'outpulse '+n+' '+ms;
+ return '';
+}
+function pulseFields(local,id){
+ return '<label class="field">Thời gian chạy một xung<span class="control"><input id="msInput" inputmode="numeric" maxlength="5" value="'+esc(duration)+'" autocomplete="off"><i>ms</i></span></label>'+
+ '<div class="chips">'+[250,500,1000,2000].map(ms=>'<button data-ms="'+ms+'">'+fmt(ms/1000)+' s</button>').join('')+'</div>'+
+ '<div id="commandPreview" class="note"></div><div id="ready" aria-live="polite"></div><div class="actions"><button id="pulseBtn" class="btn primary" data-act="pulse">'+icon('play')+'Thử '+(local?'Y':'CH')+id+' một lần</button></div>'+
+ '<div id="lastAction" aria-live="polite"></div>';
+}
+function physicalPage(){
+ const local=bank==='out',id=selected();
+ const labels=local?relays:dosing;
+ const buttons=labels.slice(1).map((label,i)=>{
+  const n=i+1,blocked=local&&!outputAssigned(n);
+  const pin=local?'GPIO'+gpio[n]+' · COM'+(n<=4?1:n<=7?2:3):'GPIO'+pumpPins[n]+' · Bo phụ';
+  return '<button class="out '+(id===n?'chosen':'')+'" data-output="'+n+'" aria-pressed="'+(id===n)+'" '+(blocked?'disabled':'')+'><span class="pin">'+(local?'Y':'CH')+n+'</span><span>'+esc(label)+'<small>'+(blocked?'Đã khóa':pin)+'</small></span></button>';
+ }).join('');
+ return '<div class="consolePage stack"><div class="between wrap"><div><h1>Hiệu chỉnh thiết bị</h1><p style="margin-top:6px">EITEK-WERS3-8IO-4AI · USB Serial · 115200 baud</p></div><button class="btn" data-act="guide">'+icon('book')+'Hướng dẫn</button></div>'+
+ '<section class="card panel liveCard">'+title('terminal','Trạng thái EITEK','<button data-act="status" class="btn">'+icon('reset')+'Đọc trạng thái</button>')+
+ '<div id="signals" class="liveStrip"></div><div class="section between wrap" style="margin-top:16px;padding-top:12px"><span class="small" id="readTime"></span><button data-page="terminal" class="link">Xem Serial '+icon('next')+'</button></div></section>'+
+ '<div class="work start"><section class="card panel stack">'+title('relay','Chọn đầu ra')+
+ tabs('bank',[['out','Rơ-le EITEK','Y1–Y8'],['dose','Định lượng','CH1–7']],bank)+
+ '<div class="outputs">'+buttons+'</div>'+
+ '<p class="small">'+(local?'COM1 dùng cho Y1–Y4, COM2 cho Y5–Y7, COM3 cho Y8. Ba COM độc lập.</p><p class="small">Y1 bỏ trống. Y2 bơm nước mẫu và Y6 bơm nước cất rửa ly. Cả hai cùng chia cố định ra ba ly.':'CH1–CH7 dùng lệnh calpulse qua EITEK. CH8 dự phòng bị khóa.')+'</p></section>'+
+ '<section class="card panel stack" id="pulseCard">'+title('plug',outputName(bank,id),tag(local?'EITEK':'Bo phụ','teal'))+
+ pulseFields(local,id)+
+ (local&&sharedFeed(id)?msg(id===rinseY?'Xung thử chỉ bật Y6. Quy trình rửa cấp 10 mL/ly, ngâm 60 giây rồi cấp tiếp 10 mL/ly cùng Y3–Y5. Y7 chạy riêng sau khi các van đóng.':'Y2 cấp nước mẫu trực tiếp vào ba ly. Kiểm tra dung tích trống của từng ly.','notice'):'')+
+ '<div class="between section wrap"><button class="link" data-act="measure">'+(local&&id===lightY?'Ghi nhận đèn':'Nhập số đo '+(local?'Y':'CH')+id)+' '+icon('next')+'</button>'+(local&&id!==lightY?'<button class="link" data-act="observe">Ghi nhận rơ-le</button>':'')+'</div></section></div>'+
+ (local?'':observationCard(id))+
+ '<section class="panel card stack slim">'+title('history','Phản hồi từ bo',tag('Phiên USB'))+'<div id="activity"></div></section></div>';
+}
+function addEvent(line){
+ activity.unshift(new Date().toLocaleTimeString('vi-VN')+'  '+line);
+ activity.length=Math.min(activity.length,16);
+ if($('activity'))$('activity').innerHTML='<pre>'+esc(activity.slice(0,5).join('\n'))+'</pre>';
+}
+function report(s,kind='tip'){
+ notice=s;noticeKind=kind;
+ if($('lastAction'))$('lastAction').innerHTML=s?msg(esc(s),kind):'';
+ if($('usbMessage'))$('usbMessage').innerHTML=s?msg(esc(s),kind):'';
+ if(view!=='control'&&view!=='terminal'&&s)toast(s);
+}
+const validDuration=()=>/^[1-9]\d{2,4}$/.test(duration)&&Number(duration)>=250&&Number(duration)<=maxTime;
+function activeRelays(v){
+ const mask=Number(v?.relay_mask);
+ if(mask===60)return 'Y3–Y6';
+ if(mask===28)return 'Y3–Y5';
+ if(mask>0&&mask<=255)return Array.from({length:8},(_,i)=>mask&(1<<i)?'Y'+(i+1):'').filter(Boolean).join(', ');
+ if(v?.clean_step==='settle')return 'Đang ngâm';
+ return v?.local==='0'?'Nghỉ':v?.local?'Y'+v.local:'—';
+}
+function blockReason(v){
+ if(!v)return 'Chưa có phản hồi EITEK.';
+ if(!('slave_gpio1_v' in v&&'slave_gpio2_v' in v&&'dirty_mask' in v&&'cal_mask' in v))return 'Chưa xác minh được định dạng firmware WaterBench vật lý.';
+ if(v.link!=='1')return 'Chưa liên kết bo phụ (link=0). Firmware khóa lệnh chạy xung, kể cả Y2–Y8.';
+ if(v.flow_sync==='0')return 'ESP-NOW chưa đồng bộ. Khi trạm nghỉ, nhấn DỪNG trên COM11 rồi Đọc trạng thái.';
+ if(v.storage_ok!=='1')return 'Bộ nhớ trạng thái chưa sẵn sàng. Kiểm tra storage_ok trên EITEK.';
+ if(v.clean_step==='settle')return 'Đang ngâm 60 giây giữa hai lượt rửa. Lượt hai tự mở Y3–Y5 cùng Y6.';
+ if(v.clean_step&&!['idle','complete'].includes(v.clean_step))return 'Bộ rửa đang giữ quyền điều khiển. Xem trạng thái rửa trước khi thử xung.';
+ if(v.relay_mask!==undefined&&v.relay_mask!=='0')return 'Đầu ra đang hoạt động. Chờ thiết bị dừng trước khi thử.';
+ if(v.armed!=='0'||v.local!=='0'||v.slave_ch!=='0'||v.slave_state!=='0')return 'Bo đang bật kênh hoặc còn ARM. Chờ về trạng thái nghỉ rồi đọc lại.';
+ return '';
+}
+function fresh(){return session&&!session.closing&&live&&live.session===session&&performance.now()-live.time<8000}
+function paintControl(){
+ const open=!!session&&!session.closing;
+ $('stop').disabled=!open;
+ usbUI();paintDual();
+ document.querySelectorAll('[data-act=status]').forEach(el=>el.disabled=!open||!!transaction||sending||calBusy||openingSlave);
+ if($('usbMessage'))$('usbMessage').innerHTML=notice?msg(esc(notice),noticeKind):'';
+ if(!$('signals'))return;
+ const v=live?.values,now=fresh();
+ const signal=(k,val,mode='',available=now)=>'<div><small>'+k+'</small><b class="'+(available?mode:'')+'">'+(available?esc(val):'—')+'</b></div>';
+ const yn=(key,yes,no)=>v?.[key]==='1'?yes:v?.[key]==='0'?no:'—';
+ $('signals').innerHTML=signal('Cổng USB',open?'Đã mở':'Chưa mở',open?'good':'',true)+
+ signal('Bo phụ',yn('link','Đã liên kết','Mất liên kết'),v?.link==='1'?'good':'warn')+
+ signal('Trạng thái ARM',yn('armed','Đã ARM','Chưa ARM'),v?.armed==='1'?'warn':'')+
+ signal('Đầu ra EITEK',activeRelays(v),v?.local==='0'?'':'warn')+
+ signal('Kênh bo phụ báo',v?.link!=='1'||v?.slave_ch==null?'—':v.slave_ch==='0'?'Không chọn kênh':'CH'+v.slave_ch);
+ $('readTime').textContent=!open?'Chưa mở · CH340':!live?'Đã mở cổng, chưa xác nhận trạng thái bo.':(now?'Lần đọc gần nhất lúc ':'Dữ liệu đã cũ từ ')+live.at+(now?' · dirty_mask = '+(v.dirty_mask??'—'):' · Bấm Đọc trạng thái.');
+ const reason=!open?'Kết nối COM11 để điều khiển.':usbBusy()?'Đang chờ phản hồi hoặc chờ hết xung…':!validDuration()?'Nhập thời gian nguyên từ 250 đến 10.000 ms.':!now?'Đọc trạng thái COM11 trước khi chạy.':blockReason(v)||(bank==='dose'?doseGuard(v):'');
+ const command=validDuration()?pulseCommand(bank,selected(),Number(duration)):'';
+ $('commandPreview').textContent=command?(bank==='dose'?'Bơm định lượng CH':'Rơ-le EITEK Y')+selected()+' · '+command:'';
+ $('pulseBtn').disabled=!!reason||!command;
+ $('ready').innerHTML=msg(reason||'Bo báo đang nghỉ. Trang sẽ đọc lại trạng thái trước khi gửi xung.',!reason?'ok':now&&open&&!transaction?'notice':'tip');
+ $('lastAction').innerHTML=notice?msg(esc(notice),noticeKind):'';
+ $('activity').innerHTML=activity.length?'<pre>'+esc(activity.slice(0,5).join('\n'))+'</pre>':'<p class="subtle note">Chưa có lệnh hoặc phản hồi trong phiên này.</p>';
+}
+function cancelRequest(reason){
+ if(transaction){const t=transaction;transaction=null;clearTimeout(t.timer);t.reject(new Error(reason))}
+}
+function reply(kind,value){
+ if(!transaction||transaction.kind!==kind)return;
+ const t=transaction;transaction=null;clearTimeout(t.timer);t.resolve(value);
+}
+function serviceRejection(s,cmd){
+ const [,verb,number]=/^(outpulse|calpulse) (\d+) /.exec(cmd||'')||[];
+ const channel=verb?(verb==='outpulse'?'Y':'CH')+number:'';
+ const prefix='Bo từ chối '+(channel||'lệnh')+'. ';
+ if(s==='SERVICE REJECT local output interlock'){
+  if(verb==='calpulse')return 'Phản hồi ngõ Y không khớp lệnh '+channel+'. Kiểm tra tải, cổng và nhật ký trước khi tiếp tục.';
+  return prefix+'EITEK khóa ngõ Y. Muốn thử bơm CH1–CH7, chọn Định lượng và kiểm tra lệnh calpulse. Khi trạm nghỉ, có thể nhấn DỪNG trên EITEK rồi Đọc trạng thái để yêu cầu đồng bộ lại.';
+ }
+ if(s.includes('workflow owns controls'))return prefix+'Mẻ hoặc quy trình rửa đang giữ quyền điều khiển. Kiểm tra Kiosk.';
+ if(/\benabled=0\b/.test(s))return prefix+'Firmware chưa bật chế độ thử xung.';
+ if(/\blink=0\b/.test(s))return prefix+'Mất liên kết ESP-NOW với bo phụ.';
+ if(/\bstorage=0\b/.test(s))return prefix+'Bộ nhớ trạng thái chưa sẵn sàng.';
+ if(/\b(?:sync|fresh)=0\b/.test(s))return prefix+'Phiên ESP-NOW chưa đồng bộ hoặc đã hết hạn. Khi trạm nghỉ, nhấn DỪNG trên EITEK rồi Đọc trạng thái. Nếu lỗi còn, kiểm tra bo phụ và E-stop.';
+ return prefix+s.slice(15,190);
+}
+function processLine(line,active){
+ if(session!==active||active.closing)return;
+ const s=line.trim();
+ if(acceptLine(s,'USB')){
+  live={values:lastReading.values,session:active,time:performance.now(),at:new Date().toLocaleTimeString('vi-VN')};
+  addEvent('← '+s);reply('status',live.values);paintControl();
+ }else if(/^SERVICE (?:REJECT|STOP|PULSE|OUT[1-8] PULSE)\b/.test(s)){
+  addEvent('← '+s.slice(0,350));
+  if(s.startsWith('SERVICE REJECT')){
+   if(transaction?.kind!=='stop')cancelRequest(serviceRejection(s,transaction?.cmd));
+  }else if(s==='SERVICE STOP requested')reply('stop',s);
+  else if(transaction?.expected===s)reply('pulse',s);
+ }
+}
+// Only the fixed WaterBench service verbs below can reach the real serial port.
+async function requestSerial(cmd,kind,expected=''){
+ const active=session;
+ if(!active||active.closing||transaction)throw Error('Cổng chưa sẵn sàng.');
+ if(!/^(?:status|stop|(?:outpulse [2-8]|calpulse [1-7]) \d{3,5})$/.test(cmd))throw Error('Lệnh không hợp lệ.');
+ if(kind==='pulse'&&(calBusy||!fresh()||(bank==='dose'&&doseGuard(live.values))||blockReason(live.values)||!validDuration()||cmd!==pulseCommand(bank,selected(),Number(duration))))throw Error('Trạng thái hoặc kênh đã thay đổi. Không gửi xung.');
+ return new Promise((resolve,reject)=>{
+  const t={resolve,reject,kind,expected,cmd};
+  transaction=t;
+  t.timer=setTimeout(()=>{if(transaction===t)cancelRequest('Không nhận được xác nhận từ bo. Kiểm tra thiết bị, không tự chạy lại.')},2400);
+  const write=async()=>{
+   if(session!==active||transaction!==t||active.closing)return;
+   const writer=active.port.writable.getWriter();
+   try{
+    addEvent('→ '+cmd);
+    await writer.write(new TextEncoder().encode(cmd+'\n'));
+   }finally{writer.releaseLock()}
+  };
+  active.queue=(active.queue||Promise.resolve()).then(write).catch(()=>{if(transaction===t)cancelRequest('Lỗi gửi USB. Chưa xác nhận được trạng thái thiết bị.')});
+  paintControl();
+ });
+}
+async function readStatus(){
+ if(calBusy||openingSlave||transaction||sending||!session)return;
+ if(view==='sensor')report('');
+ try{await requestSerial('status','status')}
+ catch(e){live=null;report(e.message,'notice')}
+ finally{paintControl();showSerial()}
+}
+function askPulse(){
+ if(usbBusy()||!validDuration()||!fresh()||blockReason(live.values)||(bank==='dose'&&doseGuard(live.values)))return;
+ const n=selected(),label=outputName(bank,n);
+ if(bank==='out'&&!outputAssigned(n))return;
+ const command=pulseCommand(bank,n,Number(duration));
+ if(!command)return;
+ const requestedBank=bank,active=session,paired=slave,polarity=io?.activeLow,epoch=active.epoch;
+ const off=polarity?'HIGH':'LOW',on=polarity?'LOW':'HIGH';
+ const hint='Chưa đo đủ 7 kênh thì chọn Hủy. Đèn IN và số đọc GPIO chưa xác nhận được mức tắt của ngõ ra.';
+ modal('Xác nhận chạy thiết bị thật',msg('<b>'+label+' · '+fmt(Number(duration)/1000)+' giây ('+fmt(Number(duration))+' ms)</b><br>'+(bank==='out'&&sharedFeed(n)?'Bơm vào cả 3 ly cùng lúc. ':'')+'Gửi một xung qua EITEK. Bo có thể đánh dấu các lọ cần rửa.','notice')+
+ '<p>Không chạy nếu nguồn, nối đất hoặc nguy cơ kích lúc reset chưa được xử lý. Ngắt tải không liên quan. Không thử với hóa chất hay trong lúc đang chạy mẻ.</p>'+
+ (bank==='dose'?'<div class="stack slim"><div class="note" id="polarityInfo"><b>COM8 · Kích '+on+' · Nghỉ '+off+'</b><br>Ô dưới chỉ ghi nhận kết quả đo. Chọn ở đây không đổi mức kích của ESP32.</div>'+
+ '<label class="field">Khi tháo bơm, mức IN nào đã đo được là tắt cả 7 ngõ ra?<select id="offLevel" aria-describedby="levelHint" autocomplete="off"><option value="">Chưa đo đủ 7 kênh · khóa xung</option><option value="LOW">LOW · Đã đo cả 7 ngõ ra đều tắt</option><option value="HIGH">HIGH · Đã đo cả 7 ngõ ra đều tắt</option></select></label><small id="levelHint" aria-live="polite">'+hint+'</small></div>':'')+
+ '<label class="check"><input type="checkbox" id="verified"><span>Tôi đã kiểm tra đúng kênh, tải và nguồn an toàn, có người giám sát và có thể ngắt nguồn tải trực tiếp.</span></label>'+
+ '<div class="actions"><button class="btn" data-act="close">Hủy</button><button class="btn primary" disabled id="fire">Chạy một xung</button></div><small>Lệnh sẽ gửi sau khi đọc lại trạng thái · <code>'+command+'</code></small>');
+ const canFire=()=>$('verified').checked&&(requestedBank!=='dose'||($('offLevel').value===off&&paired===slave));
+ const update=()=>{
+  $('fire').disabled=!canFire();
+  if($('offLevel'))$('levelHint').textContent=!$('offLevel').value?hint:$('offLevel').value===off?'Mức bạn chọn khớp với cấu hình nghỉ. Trang không đo được OUT.':'Mức tắt khác cấu hình firmware. Giữ ngắt nguồn 12 V.';
+ };
+ $('verified').onchange=update;
+ if($('offLevel'))$('offLevel').onchange=update;
+ $('fire').onclick=()=>{
+  if(!canFire()||!$('modal').open||active.epoch!==epoch||usbBusy())return;
+  $('modal').close();
+  if(session!==active||!active||active.closing||transaction||sending)return;
+  runPulse(active,command,label,requestedBank,n,paired,polarity);
+ };
+}
+async function runPulse(active,cmd,label,b,n,paired,polarity){
+ const epoch=active.epoch;
+ sending=true;report('Đang kiểm tra trạng thái trước khi gửi xung.');paintControl();
+ try{
+  if(b==='dose'){
+   const reading=await checkSlave(paired);
+   if(reading.activeLow!==polarity)throw Error('Cực tính COM8 đã đổi. Không gửi xung.');
+   if(active!==session||active.epoch!==epoch||active.closing)return;
+  }
+  const v=await requestSerial('status','status');
+  if(active!==session||active.epoch!==epoch||active.closing)return;
+  if(blockReason(v))throw Error(blockReason(v));
+  if(b==='dose'&&(slave!==paired||doseGuard(v)))throw Error(doseGuard(v)||'COM8 đã đổi.');
+  if(!validDuration()||duration!==cmd.split(' ')[2]||bank!==b||selected()!==n)throw Error('Thông số đã đổi. Không gửi xung.');
+  const expected=b==='out'?'SERVICE OUT'+n+' PULSE ACCEPTED not measured':'SERVICE PULSE ACCEPTED not measured';
+  const ack=requestSerial(cmd,'pulse',expected);live=null;active.checkUntil=performance.now()+Number(duration)+2500;
+  setTimeout(paintControl,Number(duration)+2550);
+  await ack;
+  if(active!==session||active.epoch!==epoch)return;
+  if(b==='dose'){
+   clearObservations(n);
+   report('EITEK đã nhận lệnh '+label+'. Chưa xác nhận OUT hoặc bơm quay. Ghi nhận riêng tại mục Quan sát CH'+n+'.');
+  }else report('Bo đã nhận lệnh '+label+'. Kiểm tra tải trực tiếp và ghi số đo thực tế. Chờ hết ARM trước lượt tiếp.','ok');
+ }catch(e){
+  if(session===active&&epoch===active.epoch){live=null;report(e.message,'notice')}
+ }finally{sending=false;paintControl()}
+}
+async function stopHardware(){
+ const active=session;
+ if(!active||active.closing||transaction?.kind==='stop')return;
+ active.epoch++;cancelRequest('Đã hủy yêu cầu trước để gửi dừng.');live=null;
+ if(slave?.pending)failSlave(slave,'Đã hủy để gửi DỪNG qua COM11.');
+ report('Đang yêu cầu dừng. Nếu thiết bị không dừng, ngắt nguồn tải bằng phương tiện độc lập.','notice');
+ try{
+  await requestSerial('stop','stop');
+  live=null;report('Bo đã nhận yêu cầu dừng. Kiểm tra tải thực tế và đọc lại trạng thái.','notice');
+ }catch(e){report('Chưa xác nhận dừng. Kiểm tra và ngắt tải trực tiếp nếu cần. '+e.message,'notice')}
+ finally{paintControl()}
+}
+setInterval(()=>{
+ if(live&&!fresh()&&!live.stale){live.stale=true;paintControl();showSerial()}
+},500);
+
+let session=null,opening=false,lastReading=null,serialNote='',lastLines=[];
+// The CH343 carries only the slave's status and calibration protocol.
+// All actuator requests (including STOP) stay on the EITEK service port.
+let slave=null,openingSlave=false,calBusy=false,calTable=null,calNote='',calTone='tip',io=null;
+const slaveLostNotice='Mất COM8. Kiểm tra tải thực tế.';
+const portFilter=product=>({usbVendorId:0x1a86,usbProductId:product});
+function matchesPort(port,product){
+ const info=port?.getInfo();
+ return info?.usbVendorId===0x1a86&&info.usbProductId===product;
+}
+const runningGuard=()=>!!(session?.checkUntil>performance.now());
+const usbBusy=()=>!!(opening||openingSlave||transaction||sending||calBusy||runningGuard());
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function setCalNote(text,tone='tip'){calNote=text;calTone=tone;paintControl()}
+function resetSlaveState(){io=null;calTable=null}
+function failSlave(s,why){
+ if(!s||s!==slave)return;
+ resetSlaveState();
+ s.pending?.finish(null,why);
+}
+function slaveLine(s,line){
+ if(s!==slave||s.closing)return;
+ const t=s.pending;
+ if(!t)return;
+ if(/^(CAL ERROR|SERVICE REJECT)/.test(line))return t.finish(null,'COM8 từ chối. '+line.slice(0,130));
+ const bad=()=>t.finish(null,'Phản hồi COM8 không khớp yêu cầu. Kiểm tra firmware và đọc lại.');
+ if(t.cmd==='cal list'&&line.startsWith('DROP ')){
+  if(t.table||!readDropRow(t.drops??=[],line))return bad();
+  return;
+ }
+ if(!/^(?:PUMP_IO |armed=|CAL )/.test(line))return;
+ if(t.cmd==='status'){
+  const m=/^PUMP_IO active_low=([01]) high_mask=(0x[\da-fA-F]{2})$/.exec(line);
+  if(m&&!t.io){t.io={activeLow:m[1]==='1',high:Number(m[2])};return}
+  const end=/^armed=([01]) ch=([0-8])$/.exec(line);
+  if(!end||!t.io)return bad();
+  return t.finish({...t.io,armed:+end[1],channel:+end[2]});
+ }
+ if(t.cmd==='cal list'){
+  if(!t.table){
+   const header=/^CAL mask=(0x[0-7][a-fA-F0-9]) storage=(ready|error)$/.exec(line);
+   if(!header)return bad();
+   if(header[2]!=='ready')return t.finish(null,'Bộ nhớ COM8 chưa sẵn sàng.');
+   if(t.drops&&t.drops.length!==7)return bad();
+   t.table={mask:Number(header[1]),rows:[],drops:t.drops};return;
+  }
+  const m=/^CAL CH([1-7]) (verified|unverified) lo_ms=(\d{1,5}) lo_ul=(\d{1,5}) hi_ms=(\d{1,5}) hi_ul=(\d{1,5}) check_ms=(\d{1,5}) check_ul=(\d{1,5}) draft=([01])$/.exec(line);
+  const {mask,rows}=t.table;
+  if(!m||+m[1]!==rows.length+1)return bad();
+  const verified=m[2]==='verified',draft=m[9]==='1',values=m.slice(3,9).map(Number);
+  if(verified!==!!(mask&(1<<rows.length))||(verified&&draft))return bad();
+  if(verified){
+   const [a,x,b,y,c,z]=values;
+   if(a<250||b>10000||b-a<500||c<=a||c>=b||!x||y<=x||y>65535||!z||z>65535)return bad();
+   const pred=x+Math.round((c-a)*(y-x)/(b-a));
+   if(Math.abs(pred-z)*100>pred*5)return bad();
+  }
+  rows.push({verified,draft,values});
+  if(rows.length===7)t.finish(t.table);
+  return;
+ }
+ const expected=t.cmd.startsWith('cal drops ')?'CAL DROPS VERIFIED':t.cmd.startsWith('cal fit ')?'CAL FITTED verify_required':'CAL VERIFIED';
+ if(line!==expected)return bad();
+ t.finish(line);
+}
+function slaveRequest(s,cmd){
+ if(!s||s!==slave||s.closing||s.pending||!s.port.writable)throw Error('COM8 chưa sẵn sàng.');
+ const read=cmd==='status'||cmd==='cal list';
+ if(!read&&(!calBusy||!/^cal (?:fit [1-7](?: [1-9]\d{0,4}){8}|verify [1-7](?: [1-9]\d{0,4}){2}|drops [1-7](?: [1-9]\d{0,4}){10})$/.test(cmd)))throw Error('Lệnh COM8 không hợp lệ.');
+ return new Promise((resolve,reject)=>{
+  const t={cmd,finish(value,error){
+   if(s.pending!==t)return;
+   clearTimeout(t.timer);s.pending=null;
+   if(error){resetSlaveState();reject(Error(error))}
+   else resolve(value);
+  }};
+  s.pending=t;
+  t.timer=setTimeout(()=>t.finish(null,'COM8 không phản hồi. Không tự gửi lại.'),2600);
+  const write=async()=>{
+   const writer=s.port.writable.getWriter();
+   try{
+    addEvent('COM8 → '+cmd);
+    await writer.write(new TextEncoder().encode(cmd+'\n'));
+   }finally{writer.releaseLock()}
+  };
+  write().catch(()=>t.finish(null,'Gửi COM8 bị gián đoạn.'));
+ });
+}
+function slavePrompt(){
+ if(usbBusy())return toast('Chờ giao dịch kết thúc và kiểm tra tải trước khi đổi cổng.');
+ if(slave){
+  if(slave.closing)return;
+  slave.closing=true;failSlave(slave,'Đã ngắt COM8.');paintControl();
+  slave.reader.cancel().catch(()=>{});return;
+ }
+ if(!navigator.serial||!window.isSecureContext)return toast('Cần Chrome hoặc Edge có hỗ trợ Web Serial.');
+ modal('Kết nối ESP32-S3 · COM8',msg('Mở USB có thể reset bo. MOSFET dùng nguồn riêng, phải cách ly trước khi mở.','notice')+
+ '<p>Chọn CH343 (COM8) ở 115200 baud. Trang chỉ đọc và ghi hiệu chỉnh trên cổng này. COM11 vẫn dành cho EITEK.</p>'+
+ '<label class="check"><input type="checkbox" id="slaveIsolated"><span>Không có mẻ chạy. Đã cách ly nguồn tải cả hai bo, kể cả 12 V của MOSFET. Chỉ còn USB logic.</span></label>'+
+ '<div class="actions"><button class="btn" data-act="close">Hủy</button><button class="btn primary" id="pickSlave" disabled>Chọn COM8</button></div>');
+ $('slaveIsolated').onchange=e=>$('pickSlave').disabled=!e.target.checked;
+ $('pickSlave').onclick=connectSlave;
+}
+async function connectSlave(){
+ if(slave||usbBusy()||!$('modal').open||!$('slaveIsolated')?.checked)return;
+ openingSlave=true;paintControl();
+ let port,active,reader;
+ try{
+  port=await navigator.serial.requestPort({filters:[portFilter(0x55d3)]});
+  if(!$('modal').open||!$('slaveIsolated')?.checked||session?.port===port||!matchesPort(port,0x55d3))throw Error('Cần chọn CH343 của ESP32-S3.');
+  await port.open({baudRate:115200,flowControl:'none'});
+  active={port,closing:false};reader=port.readable.getReader();active.reader=reader;
+  slave=active;openingSlave=false;resetSlaveState();$('modal').close();
+  setCalNote('Đã mở COM8. Chọn Đọc 7 kênh sau khi bo khởi động.');
+  const decoder=new TextDecoder();
+  let rest='';
+  while(!active.closing){
+   const {value,done}=await reader.read();if(done)break;
+   const lines=(rest+decoder.decode(value,{stream:true})).split(/\r?\n/);rest=lines.pop();
+   if(rest.length>2048)throw Error('Dòng COM8 quá dài.');
+   for(const line of lines)slaveLine(active,line.trim());
+  }
+ }catch(e){
+  if(!active&&e.name!=='NotFoundError'){
+   modal('Không mở được COM8',msg('Chọn USB CH343, đóng cửa sổ khác đang giữ COM8 rồi thử lại khi tải đã cách ly.','notice')+'<button class="btn" data-act="close">Đóng</button>');
+  }
+ }finally{
+  if(active){
+   const lost=!active.closing;
+   active.closing=true;
+   failSlave(active,'Mất COM8. Phải đọc lại đủ 7 kênh.');
+   if(slave===active){
+    slave=null;live=null;
+    if($('modal').open)$('modal').close();
+    setCalNote(lost?'Mất COM8. Kiểm tra tải và ngắt nguồn độc lập nếu cần.':'Đã đóng COM8.','notice');
+    if(lost)report(slaveLostNotice,'notice');
+   }
+   try{reader?.releaseLock()}catch{}
+   try{await port.close()}catch{}
+  }
+  openingSlave=false;paintControl();
+ }
+}
+function idleError(reading){
+ if(!reading)return 'Chọn Đọc 7 kênh để kiểm tra COM8.';
+ if(reading.armed||reading.channel)return 'ESP32 còn ARM hoặc kênh đang hoạt động.';
+ if(reading.high!==(reading.activeLow?255:0))return 'GPIO không khớp mức nghỉ. Giữ ngắt nguồn MOSFET.';
+ return '';
+}
+async function checkSlave(s){
+ const reading=await slaveRequest(s,'status');
+ if(s!==slave||s.closing)throw Error('COM8 đã thay đổi.');
+ io=reading;
+ const why=idleError(reading);
+ if(why)throw Error(why);
+ return reading;
+}
+async function readCal(){
+ if(!slave||slave.closing||usbBusy())return;
+ const s=slave;
+ calBusy=true;resetSlaveState();setCalNote('Đang đọc GPIO và 7 kênh…');
+ try{
+  await checkSlave(s);
+  const table=await slaveRequest(s,'cal list');
+  if(slave!==s||s.closing)return;
+  calTable=table;
+  if(notice===slaveLostNotice)report('COM8 đã phản hồi lại. Đã đọc đủ 7 kênh.');
+  setCalNote('Đã đọc đủ 7 kênh lúc '+new Date().toLocaleTimeString('vi-VN')+'. GPIO chỉ cho biết tín hiệu điều khiển.','tip');
+ }catch(e){setCalNote(e.message,'notice')}
+ finally{calBusy=false;paintControl()}
+}
+function doseGuard(v){
+ if(!slave||slave.closing)return 'Kết nối thêm COM8 để kiểm tra bo phụ trước khi thử CH1–CH7.';
+ if(idleError(io))return idleError(io);
+ if(!calTable)return 'Mở Bơm định lượng và đọc lại 7 kênh.';
+ if(!/^0x[0-7][\da-f]$/i.test(v?.cal_mask)||Number(v.cal_mask)!==calTable.mask)return 'Hai bo chưa cùng trạng thái hiệu chỉnh. Đọc lại cả hai.';
+ if(v.relay_mask!=='0'||!['idle','complete'].includes(v.clean_step))return 'Chưa xác nhận EITEK nghỉ.';
+ return '';
+}
+function paintDual(){
+ if(!$('readCal'))return;
+ const busy=usbBusy();
+ $('readCal').disabled=!slave||slave.closing||busy;
+ $('slaveInfo').textContent=!slave?'Chưa mở · CH343':!io?'Đã mở · Chưa đọc GPIO':
+  'Kích '+(io.activeLow?'LOW':'HIGH')+' · Nghỉ '+(io.activeLow?'HIGH':'LOW')+' · GPIO lần đọc gần nhất 0x'+io.high.toString(16).padStart(2,'0')+(idleError(io)?' · '+idleError(io):'');
+ const rows=countDrops?calTable?.drops:calTable?.rows;
+ $('calCount').textContent=rows?rows.filter(r=>r.verified).length+'/7 đã xác minh · '+(countDrops?'giọt':'mL'):calTable?'COM8 chưa hỗ trợ giọt':'Chưa đọc bộ nhớ';
+ document.querySelectorAll('.doseTile').forEach((button,i)=>{
+  const r=rows?.[i];
+  button.classList.toggle('done',!!r?.verified);
+  button.classList.toggle('draft',!!r?.draft);
+  button.disabled=calBusy||sending;
+  button.querySelector('.calState').textContent=!r?'Chưa đọc':r.verified?'Đã xác minh':r.draft?'Bản nháp':'Chưa lưu';
+ });
+ const row=rows?.[ch-1];
+ $('chInfo').innerHTML=(!row?'Chưa có dữ liệu trên COM8.':!row.verified?(row.draft?'Bản nháp chưa xác minh.':'Chưa có hệ số cho kênh này.'):
+   resultRows(['Mốc ngắn','Mốc dài','Kiểm tra'].map((name,i)=>[name,fmt(row.values[2*i])+' ms · '+(countDrops?row.values[2*i+1]+' giọt':fmt(row.values[2*i+1]/1000)+' mL')])))+
+   (io?'<p class="section">Lần đọc gần nhất · GPIO'+pumpPins[ch]+' = <b>'+((io.high&(1<<(ch-1)))?'HIGH':'LOW')+'</b>. Mức nghỉ cấu hình '+(io.activeLow?'HIGH':'LOW')+'.</p>':'');
+ $('calNote').innerHTML=calNote?msg(esc(calNote),calTone):'';
+ const profile=calculate()?.profile;
+ const reason=busy?'Đang chờ bo hoặc chờ xung kết thúc.':!session||session.closing?'Cần kết nối COM11 và COM8.':!row?'Đọc 7 kênh trước khi ghi.':
+  !profile?'Nhập đủ 7 số đo đạt yêu cầu để ghi.':row.verified&&same(row.values,profile.stored)?'Thông số trùng với dữ liệu đã lưu trên bo.':'';
+ $('writeHint').textContent=reason||'Trang sẽ đọc cả hai bo trước khi ghi và đối chiếu lại 7 kênh sau khi ghi.';
+ $('writeCal').disabled=!!reason;
+}
+function askWriteCal(){
+ if(view!=='dose'||usbBusy()||!calTable||!session||!slave)return;
+ const profile=calculate(true)?.profile;
+ if(!profile)return;
+ const before=calTable,old=(profile.drops?before.drops:before.rows)?.[ch-1],master=session,s=slave,epoch=master.epoch;
+ if(!old)return;
+ if(old.verified&&same(old.values,profile.stored))return;
+ const replace=old.verified||old.draft;
+ modal('Ghi CH'+ch+' vào COM8',msg(profile.drops?'Ghi hiệu chỉnh giọt riêng cho CH'+ch+'. Dữ liệu thể tích được giữ nguyên.':'Lệnh đầu tiên xóa hiệu chỉnh thể tích hiện có của riêng CH'+ch+'. Nếu mất kết nối giữa chừng, kênh có thể mất hệ số.','notice')+
+ resultRows(['Ngắn','Dài','Kiểm tra'].map((label,i)=>[label,fmt(profile.stored[i*2])+' ms · '+fmt(profile.stored[i*2+1])+(profile.drops?' giọt':' µL')]))+
+ '<label class="check"><input id="calConfirmed" type="checkbox"><span>Đã kiểm tra số đo thật của CH'+ch+'. Trạm đang nghỉ, không có mẻ hoặc lệnh khác.</span></label>'+
+ (replace?'<label class="check"><input id="replaceCal" type="checkbox"><span>Tôi đồng ý thay thế dữ liệu cũ của CH'+ch+'.</span></label>':'')+
+ '<div class="actions"><button class="btn" data-act="close">Hủy</button><button id="commitCal" class="btn primary" disabled>Ghi và đọc lại CH'+ch+'</button></div>');
+ const confirmed=()=>$('calConfirmed')?.checked&&(!replace||$('replaceCal')?.checked);
+ function update(){$('commitCal').disabled=!confirmed()}
+ $('calConfirmed').onchange=update;
+ if(replace)$('replaceCal').onchange=update;
+ $('commitCal').onclick=()=>{
+  if(!$('modal').open||!confirmed()||usbBusy())return;
+  $('modal').close();
+  if(session===master&&master.epoch===epoch&&s===slave&&before===calTable&&same(profile,calculate()?.profile))
+   writeCal(master,s,profile,before);
+ };
+}
+async function writeCal(master,s,profile,before){
+ const epoch=master.epoch,index=profile.channel-1;
+ let started=false,ok=false;
+ const guard=()=>{
+  if(master!==session||master.closing||master.epoch!==epoch||s!==slave||s.closing||view!=='dose'||ch!==profile.channel||!same(profile,calculate()?.profile))
+   throw Error('Phiên, kênh hoặc số đo đã đổi.');
+ };
+ calBusy=true;
+ $('page').inert=true;$('nav').inert=true;
+ setCalNote('Đang đối chiếu trạng thái của hai bo…');
+ try{
+  guard();
+  const snapshot=await slaveRequest(s,'cal list');guard();
+  if(!same(before,snapshot))throw Error('Dữ liệu cũ đã thay đổi. Đọc lại trước khi ghi.');
+  await checkSlave(s);guard();
+  const v=await requestSerial('status','status');guard();
+  const reason=blockReason(v)||doseGuard(v);
+  if(reason)throw Error(reason);
+  started=true;calTable=null;live=null;
+  setCalNote('Đang ghi và đọc lại CH'+profile.channel+'…');
+  if(profile.drops){
+   await slaveRequest(s,'cal drops '+profile.drops.join(' '));guard();
+  }else{
+   await slaveRequest(s,'cal fit '+profile.fit.join(' '));guard();
+   await slaveRequest(s,'cal verify '+profile.verify.join(' '));guard();
+  }
+  const table=await slaveRequest(s,'cal list');guard();
+  const expected=(profile.drops?before.drops:before.rows).slice();
+  expected[index]={verified:true,draft:false,values:profile.stored};
+  if(table.mask!==(profile.drops?before.mask:before.mask|(1<<index))||
+   !same(table.rows,profile.drops?before.rows:expected)||!same(table.drops,profile.drops?expected:before.drops))throw Error('Dữ liệu đọc lại không khớp.');
+  calTable=table;ok=true;
+  setCalNote('Đã ghi và đọc lại đúng CH'+profile.channel+' trên COM8. Sáu kênh còn lại không đổi.','ok');
+ }catch(e){
+  resetSlaveState();
+  setCalNote((started?'Chưa xác minh được CH'+profile.channel+'. Hệ số cũ có thể đã mất. ':'Chưa gửi lệnh ghi. ')+e.message+' Hãy đọc lại 7 kênh.','error');
+ }finally{
+  $('page').inert=false;$('nav').inert=false;calBusy=false;paintControl();
+ }
+ if(ok)saveEntry(true);
+}
+
+function usbUI(){
+ const total=Number(!!session)+Number(!!slave);
+ $('usbLabel').className='row'+(total?' online':'');
+ $('usbLabel').innerHTML='<span class="dot"></span><span>'+total+'/2 USB</span>';
+ for(const [id,label,connection,busy] of [['usbBtn','COM11',session,opening],['slaveLink','COM8',slave,openingSlave]]){
+  const el=$(id),verb=busy?'Đang mở':connection?'Ngắt':'Kết nối';
+  el.innerHTML=icon('plug')+'<span class="portVerb">'+verb+'</span>'+label;
+  el.title=verb+' '+label;el.setAttribute('aria-label',el.title);
+  el.classList.toggle('portOpen',!!connection);
+  el.classList.toggle('primary',!connection&&!busy);
+  el.disabled=usbBusy()||!!connection?.closing;
+ }
+ document.title='WaterBench · '+(total?[session?'COM11':'',slave?'COM8':''].filter(Boolean).join(' + '):'Hiệu chỉnh thiết bị');
+}
+// getPorts only lists devices already allowed by the user. Never open a port on page load.
+async function findEitek(){
+ const select=$('portSelect'),info=$('usbChoice');
+ if(!select||!info||!navigator.serial?.getPorts)return;
+ try{
+  const ports=(await navigator.serial.getPorts()).filter(port=>{
+   const id=port.getInfo();
+   return id.usbVendorId===0x1a86&&id.usbProductId===0x7523;
+  });
+  if(select!==$('portSelect')||!$('modal').open||opening||session)return;
+  if(ports.length===1){
+   info.textContent='Chrome đã cho phép một CH340. Trên trạm này, EITEK dùng COM11. Nếu đã đổi USB, hãy chọn lại cổng.';
+   const reuse=document.createElement('button');
+   reuse.type='button';reuse.className='btn primary';reuse.id='reuseEitek';
+   reuse.textContent='Kết nối EITEK · CH340';reuse.disabled=!$('isolated').checked;
+   reuse.onclick=()=>connect(ports[0]);
+   select.className='btn';select.textContent='Chọn lại cổng';
+   select.after(reuse);
+  }else info.textContent='Chọn USB-SERIAL CH340 (COM11) trong danh sách của Chrome.';
+  document.title=ports.length===1?'WaterBench · CH340 đã cấp quyền':'WaterBench · Chọn cổng EITEK';
+ }catch{if(info.isConnected)info.textContent='Hãy chọn cổng EITEK trong Chrome.'}
+}
+function usbPrompt(){
+ if(session)return disconnect();
+ if(usbBusy())return;
+ if(!navigator.serial||!window.isSecureContext){
+  modal('Không có Web Serial','<p>Thử mở tệp bằng Chrome hoặc Edge trên máy tính. Nếu trình duyệt chặn USB, bạn vẫn có thể nhập tay hoặc dán một dòng trạng thái.</p><button data-page="terminal" class="btn primary">Mở cổng Serial</button>');return;
+ }
+ modal('Kết nối EITEK qua USB',msg('Mở cổng có thể khiến bo reset. Y1 từng làm tải lóe sáng khi thả RST.','notice')+
+ '<p>Cổng dùng để đọc trạng thái và điều khiển thiết bị thật ở 115200 baud. Mở cổng không tự gửi xung. Đóng Serial Monitor khác đang dùng cổng. Chọn đúng cổng EITEK trong danh sách của trình duyệt, trước đây là COM11.</p>'+
+ '<label class="check"><input type="checkbox" id="isolated"><span>Không có mẻ đang chạy. Đã ngắt nguồn tải cả hai bo, bao gồm 12 V riêng của MOSFET và 24 V, tháo dây COM/Y và chỉ cắm USB dữ liệu.</span></label><div class="actions"><button class="btn" data-act="close">Hủy</button><button class="btn primary" disabled id="portSelect" data-act="connect">Chọn cổng</button></div>'+
+ '<small><a target="_blank" rel="noopener noreferrer" href="https://docs.espressif.com/projects/esptool/en/latest/esp32s3/advanced-topics/boot-mode-selection.html">Tài liệu Espressif về tự reset qua USB</a></small>');
+ const info=document.createElement('p');info.id='usbChoice';info.className='note';
+ $('isolated').closest('label').before(info);
+ $('isolated').onchange=e=>{
+  $('portSelect').disabled=!e.target.checked;
+  if($('reuseEitek'))$('reuseEitek').disabled=!e.target.checked;
+ };
+ findEitek();
+}
+function terminalPage(){
+ return head('Cổng Serial','Theo dõi phản hồi trực tiếp từ WaterBench qua USB.')+
+ '<div class="grid2 split start"><section class="card panel stack">'+title('terminal','Trạng thái bo',tag('115200 baud'))+
+ '<div id="serialData" class="stack"></div><div id="serialNote"></div><button class="btn" data-act="status">'+icon('reset')+'Đọc trạng thái</button></section>'+
+ '<section class="card panel stack">'+title('control','Thao tác thiết bị',help)+
+ '<div id="usbMessage"></div><p class="note">Chọn <b>Đọc trạng thái</b> để gửi lệnh status. Các chỉ số là số đọc tại thời điểm nhận phản hồi. Xác nhận chạy xung trong mục Điều khiển.</p><button class="btn primary" data-page="control">Điều khiển thiết bị '+icon('next')+'</button></section></div>'+
+ '<section class="card panel stack history">'+title('terminal','Các dòng trạng thái gần đây')+'<pre id="readout"></pre><small>Chỉ giữ 8 dòng trạng thái trong phiên này. Dữ liệu Serial không lưu vào nhật ký.</small></section>';
+}
+function acceptLine(line,source){
+ const s=line.trim();
+ if(!/^link=[01]\s/.test(s)||s.length>1600||/[\r\n]/.test(s))return false;
+ const values=Object.fromEntries(s.split(/\s+/).filter(x=>/^[a-z0-9_]+=[a-zA-Z0-9_.+-]+$/.test(x)).map(x=>x.split('=')));
+ if(!/^[01]$/.test(values.armed)||!/^[0-8]$/.test(values.local))return false;
+ lastReading={values,source,at:new Date().toISOString()};
+ lastLines.unshift(source+' › '+s);lastLines.length=Math.min(lastLines.length,8);
+ showSerial();return true;
+}
+function showSerial(){
+ const r=lastReading,v=r?.values||{};
+ const n=k=>v[k]!=null&&Number.isFinite(Number(v[k]))&&v.link==='1'?v[k]:'—';
+ const when=r?esc(r.source)+' · '+new Date(r.at).toLocaleTimeString('vi-VN')+(fresh()?'':' · Dữ liệu cũ'):'';
+ if($('sensorReading')){
+  const key={ph:'slave_gpio1_v',tds:'slave_gpio2_v',temp:'temp_c'}[sensor];
+  $('sensorReading').innerHTML=r?'<b>'+esc(n(key))+(sensor==='temp'?' °C':' V')+'</b><br>'+when:'Chưa có số đọc từ EITEK.';
+ }
+ if($('sensorCapture')){
+  const usable=fresh()&&v.link==='1'&&v.local==='0'&&v.slave_ch==='0';
+  const capture=(k,label)=>'<button data-capture="'+k+'" class="btn" '+(usable?'':'disabled')+'>'+label+'</button>';
+  $('sensorCapture').innerHTML=sensor==='ph'?capture('v1','Lấy điểm 1')+capture('v2','Lấy điểm 2')+capture('sample','Lấy mẫu kiểm tra'):sensor==='tds'?capture('v','Lấy điện áp và nhiệt độ'):capture('actual','Lấy số đọc PT100');
+ }
+ if(!$('serialData'))return;
+ $('serialData').innerHTML=r?'<small>'+when+'</small>'+resultRows([
+  ['Liên kết bo phụ',v.link==='1'?'Có':'Mất liên kết'],['Ngõ ra EITEK',esc(activeRelays(v))],['ARM',v.armed==='1'?'Đã ARM':'Chưa ARM'],['Kênh bo phụ',esc(n('slave_ch'))],['Nhiệt độ',esc(n('temp_c'))+' °C'],['GPIO1 · pH',esc(n('slave_gpio1_v'))+' V'],['GPIO2 · TDS',esc(n('slave_gpio2_v'))+' V'],['Mặt nạ hiệu chuẩn',esc(v.link==='1'?v.cal_mask||'—':'—')]]):msg(session?'Đã mở USB. Bấm Đọc trạng thái để hỏi bo.':'Chưa có dữ liệu. Chọn Kết nối USB.');
+ $('serialNote').innerHTML=serialNote?msg(esc(serialNote),'notice'):'';
+ $('readout').textContent=lastLines.join('\n')||'Chưa nhận được dòng trạng thái.';
+}
+function captureSensor(k){
+ const v=live?.values;
+ if(view!=='sensor'||!fresh()||v.link!=='1'||v.local!=='0'||v.slave_ch!=='0'){
+  toast('Cần số đọc mới khi bo đã liên kết và ngõ ra đang nghỉ.');return;
+ }
+ const map=sensor==='ph'?{v1:'slave_gpio1_v',v2:'slave_gpio1_v',sample:'slave_gpio1_v'}:sensor==='tds'?{v:'slave_gpio2_v'}:{actual:'temp_c'};
+ if(!Object.hasOwn(map,k))return;
+ const readings={[k]:v[map[k]]};
+ if(sensor==='tds')readings.temp=v.temp_c;
+ if(Object.values(readings).some(val=>!Number.isFinite(Number(val)))){
+  toast('Bo chưa trả về số đo hợp lệ.');return;
+ }
+ for(const [name,value] of Object.entries(readings))$('entry').elements[name].value=value;
+ drafts[draftKey()]=currentFields();persist();calculate();
+ toast('Đã điền số đọc EITEK lúc '+live.at+'.');
+}
+async function connect(approvedPort=null){
+ if(!$('isolated')?.checked||usbBusy()||session)return;
+ opening=true;usbUI();serialNote='';
+ let port;
+ try{
+  port=approvedPort||await navigator.serial.requestPort({filters:[portFilter(0x7523)]});
+  if(!$('isolated')?.checked||!$('modal').open)throw new Error('Cancelled');
+  if(!matchesPort(port,0x7523)||slave?.port===port)throw Error('Chọn CH340 trên COM11.');
+  await port.open({baudRate:115200,flowControl:'none'});
+ }catch(e){
+  opening=false;usbUI();
+  if(e.name==='NotFoundError')return;
+  modal('Không mở được cổng',msg('Kiểm tra cáp USB và đóng các cửa sổ đang giữ cổng. Bạn vẫn có thể nhập tay.','notice')+'<button class="btn" data-act="close">Đóng</button>');return;
+ }
+ const active={port,reader:null,closing:false,epoch:0};live=null;notice='';activity=[];
+ session=active;opening=false;lastReading=null;lastLines=[];usbUI();$('modal').close();if(view!=='dose')view='control';render();
+ usbUI();
+ try{
+  const reader=port.readable.getReader();active.reader=reader;
+  const decoder=new TextDecoder();
+  let rest='';
+  while(!active.closing){
+   const {done,value}=await reader.read();if(done)break;
+   rest+=decoder.decode(value,{stream:true});
+   const lines=rest.split(/\r?\n/);rest=lines.pop();
+   if(rest.length>2048)rest='';
+   for(const line of lines)processLine(line,active);
+  }
+ }catch{if(!active.closing)serialNote='Luồng dữ liệu bị gián đoạn.'}
+ finally{
+  if(!active.closing)serialNote='Đã mất kết nối USB. Không xác nhận được trạng thái tải. Kiểm tra trực tiếp và ngắt nguồn tải nếu cần.';
+  active.closing=true;active.epoch++;cancelRequest('Mất kết nối. Kiểm tra tải thực tế.');live=null;report(serialNote||'Đã đóng USB.','notice');
+  if(slave?.pending)failSlave(slave,'Mất COM11.');
+  try{active.reader?.releaseLock()}catch{}
+  try{await port.close()}catch{serialNote='Cổng đã ngắt hoặc chưa đóng được. Kiểm tra kết nối USB.'}
+  session=null;document.title='WaterBench · Hiệu chỉnh thiết bị';usbUI();showSerial();paintControl();
+ }
+}
+async function disconnect(){
+ if(!session||session.closing)return;
+ if(session.checkUntil>performance.now()){toast('Vừa gửi lệnh chạy. Giữ cổng mở để có thể DỪNG và kiểm tra tải.');return}
+ if(transaction||sending){toast('Đang chờ bo phản hồi. Dùng DỪNG nếu cần ngắt lệnh.');return}
+ session.closing=true;usbUI();serialNote='Đã ngắt USB. Màn hình giữ lại số đọc cuối.';
+ try{await session.reader?.cancel()}catch{}
+}
+function render(scroll=true){
+ // Connecting USB opens the control page. Keep the selected dosing channel there.
+ if(view==='dose'){bank='dose';doseId=ch}
+ document.body.classList.remove('showRail');
+ nav();usbUI();storageInfo();
+ $('page').innerHTML=({control:physicalPage,water:waterPage,dose:dosePage,sensor:sensorPage,relay:relayPage,history:historyPage,terminal:terminalPage})[view]();
+ if($('recent'))$('recent').innerHTML=recent();
+ calculate();showSerial();paintControl();
+ const selected=document.querySelector('.tabs .on');
+ if(selected&&selected.offsetLeft+selected.offsetWidth>innerWidth)selected.parentNode.scrollLeft=selected.offsetLeft;
+ if(scroll)window.scrollTo(0,0);
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='msInput'){duration=e.target.value;paintControl();return}
+ if(e.target.closest('#entry')){
+  drafts[draftKey()]=currentFields();persist();if(view==='dose')paintDual();else calculate();
+ }
+});
+document.addEventListener('change',e=>{
+ const key=e.target.dataset.observe;
+ if(!key)return;
+ const n=Number(e.target.closest('#observations').dataset.channel);
+ observations[n][key]=e.target.value;
+ $('observationNote').innerHTML=observationNote(n);
+});
+document.addEventListener('submit',e=>{e.preventDefault();if(!calBusy&&e.target.id==='entry')saveEntry()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('showRail')});
+$('shade').onclick=()=>document.body.classList.remove('showRail');
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button');if(!button||button.disabled)return;
+ const d=button.dataset;
+ if(calBusy&&d.act!=='stop')return;
+ if(d.unit&&view==='dose'&&!usbBusy()){countDrops=d.unit==='drops';render(false);return}
+ if(d.time&&view==='dose'&&['lo','hi','check'].includes(d.time)){
+  try{duration=String(readField(d.time,250,maxTime,0));$('msInput').value=duration;paintControl()}
+  catch{toast('Nhập thời gian mốc từ 250 đến 10.000 ms.')}
+  return;
+ }
+ if(d.act==='slave'){slavePrompt();return}
+ if(d.act==='readCal'){readCal();return}
+ if(d.act==='writeCal'){askWriteCal();return}
+ if(d.page){$('modal').close();view=d.page;filter='all';render();return}
+ if(d.capture){captureSensor(d.capture);return}
+ if(d.bank){bank=d.bank;render(false);return}
+ if(d.output){if(bank==='out'){if(!outputAssigned(+d.output))return;outId=+d.output}else ch=doseId=+d.output;render(false);return}
+ if(d.ms){duration=d.ms;$('msInput').value=duration;paintControl();return}
+ if(d.pump&&waterYs.includes(+d.pump)){pump=+d.pump;render(false);return}
+ if(d.ch){ch=Number(d.ch);render(false);return}
+ if(d.sensor){sensor=d.sensor;render(false);return}
+ if(d.relay){relay=Number(d.relay);render(false);return}
+ if(d.filter){filter=d.filter;render(false);return}
+ if(d.record!==undefined){recordDetail(+d.record);return}
+ if(d.delete!==undefined){modal('Xóa lần đo này?','<p>Xóa vĩnh viễn lần đo đã chọn khỏi trình duyệt này.</p><div class="between"><button class="btn" data-act="close">Hủy</button><button class="btn danger" data-remove="'+d.delete+'">Xóa lần đo</button></div>');return}
+ if(d.remove!==undefined){logs.splice(+d.remove,1);persist();$('modal').close();render(false);return}
+ if(d.export){exportData(d.export);return}
+ switch(d.act){
+ case 'menu':document.body.classList.toggle('showRail');break;
+ case 'guide':document.body.classList.remove('showRail');guide();break;
+ case 'export':exportDialog();break;
+ case 'close':$('modal').close();break;
+ case 'clearObservations':clearObservations(Number(button.closest('#observations').dataset.channel));break;
+ case 'clear':drafts[draftKey()]={};persist();render(false);break;
+ case 'usb':usbPrompt();break;
+ case 'connect':connect();break;
+ case 'status':readStatus();break;
+ case 'pulse':askPulse();break;
+ case 'stop':$('modal').close();stopHardware();break;
+ case 'measure':
+ case 'observe':
+  if(bank==='dose'){view='dose';ch=doseId}
+  else if(outId===lightY||d.act==='observe'){view='relay';relay=outId}
+  else if(waterYs.includes(outId)){view='water';pump=outId}
+  render();break;
+ case 'controlSelected':
+  bank=view==='dose'?'dose':'out';
+  if(view==='dose')doseId=ch;else{const y=view==='water'?pump:relay;if(!outputAssigned(y))return;outId=y}
+  view='control';render();break;
+ }
+});
+if(['#dose','#dose-usb','#drops'].includes(window.location.hash)){view='dose';bank='dose'}
+render();
+if(window.location.hash==='#dose-usb')usbPrompt();
+</script>
+</body>
+</html>

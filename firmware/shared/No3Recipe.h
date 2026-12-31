@@ -8,18 +8,28 @@ constexpr uint32_t NO3_REACTION_MS=120000;
 constexpr uint32_t NO3_CONFIRM_MS=120000;
 constexpr uint32_t NO3_IMAGE_MS=60000;
 constexpr uint16_t NO3_CAL_MASK=0x1c;
-enum class No3Step:uint8_t{Idle,Source,Sample,ConfirmSample,Reagent1,Mix1,Reagent2,Mix2,PowderAdd,PowderMix,Reagent3,Mix3,Reaction,Image,Drain,TotalDrain,Complete,Fault};
+enum class No3Step:uint8_t{Idle,Sample,ConfirmSample,Reagent1,Mix1,Reagent2,Mix2,PowderAdd,PowderMix,Reagent3,Mix3,Reaction,Image,Drain,TotalDrain,Complete,Fault};
 struct No3Profile {
+    // Legacy SOURCE_MS slot is validated for compatibility but never pulsed.
     uint32_t sourceMs=0,sampleMs=0,r1Ul=0,r2Ul=0,r3Ul=0,drainMs=0,totalDrainMs=0;
+#if defined(WQ_USB_BENCH)
+    uint32_t drops[3]={};
+#endif
     bool valid()const{
-        return sourceMs>0&&sourceMs<=MAX_PULSE_MS&&sampleMs>0&&sampleMs<=MAX_PULSE_MS
-            &&r1Ul>0&&r1Ul<=CAL_MAX_UL&&r2Ul>0&&r2Ul<=CAL_MAX_UL&&r3Ul>0&&r3Ul<=CAL_MAX_UL
+        const bool volumes=r1Ul>0&&r1Ul<=CAL_MAX_UL&&r2Ul>0&&r2Ul<=CAL_MAX_UL&&r3Ul>0&&r3Ul<=CAL_MAX_UL;
+        bool doses=volumes;
+#if defined(WQ_USB_BENCH)
+        if(drops[0]||drops[1]||drops[2])
+            doses=!r1Ul&&drops[0]&&drops[0]<=UINT16_MAX&&!r2Ul&&drops[1]&&drops[1]<=UINT16_MAX&&!r3Ul&&drops[2]&&drops[2]<=UINT16_MAX;
+#endif
+        return sourceMs<=MAX_PULSE_MS&&sampleMs>0&&sampleMs<=MAX_PULSE_MS
+            &&doses
             &&drainMs>0&&drainMs<=MAX_PULSE_MS&&totalDrainMs>0&&totalDrainMs<=MAX_PULSE_MS;
     }
 };
 inline const char* stepName(No3Step s){
     switch(s){
-    case No3Step::Idle:return "idle";case No3Step::Source:return "source";
+    case No3Step::Idle:return "idle";
     case No3Step::Sample:return "sample";case No3Step::ConfirmSample:return "confirm_sample";
     case No3Step::Reagent1:return "reagent1";case No3Step::Mix1:return "mix1";
     case No3Step::Reagent2:return "reagent2";case No3Step::Mix2:return "mix2";
@@ -36,15 +46,14 @@ struct No3Recipe {
     uint32_t since=0;
     bool active()const{return step!=No3Step::Idle&&step!=No3Step::Complete&&step!=No3Step::Fault;}
     void move(No3Step s,uint32_t now){step=s;since=now;}
-    bool start(const No3Profile& p,uint32_t now){
+    bool start(const No3Profile& p,uint32_t now,bool prefilled=false){
         if(step!=No3Step::Idle||!p.valid())return false;
-        profile=p;move(No3Step::Source,now);return true;
+        profile=p;move(prefilled?No3Step::ConfirmSample:No3Step::Sample,now);return true;
     }
     void fault(uint32_t now){move(No3Step::Fault,now);}
     void reset(uint32_t now){if(!active())move(No3Step::Idle,now);}
     bool completePulse(uint32_t now){
         switch(step){
-        case No3Step::Source:move(No3Step::Sample,now);return true;
         case No3Step::Sample:move(No3Step::ConfirmSample,now);return true;
         case No3Step::Reagent1:move(No3Step::Mix1,now);return true;
         case No3Step::Reagent2:move(No3Step::Mix2,now);return true;

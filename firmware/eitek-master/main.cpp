@@ -19,11 +19,6 @@
 
 static_assert(!WQ_ENABLE_OUTPUTS || (WQ_FLOW_PHYSICAL && WQ_FLOW_HARDWARE_CONFIRMED), "EITEK relay outputs require verified physical flow");
 
-#if defined(WQ_SOURCE_PUMP_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
-static_assert(WQ_SOURCE_PUMP_OFF_LEVEL == LOW || WQ_SOURCE_PUMP_OFF_LEVEL == HIGH,
-              "Set the measured EITEK OUT1 inactive level to LOW or HIGH");
-#endif
-
 #ifndef WQ_ENABLE_CLEAN_SUPERVISED
 #define WQ_ENABLE_CLEAN_SUPERVISED 0
 #endif
@@ -52,6 +47,9 @@ bool linked=false;
 bool flowSynced=false;
 #endif
  uint16_t seq=0,remoteState=0,remoteChannel=0,calMask=0,receiptSeq=0,receiptResult=0;
+#if defined(WQ_USB_BENCH)
+uint16_t dropMask=0;
+#endif
 No2Recipe no2;No2Profile no2Profile;
 bool no2Issued=false;uint16_t no2Seq=0;uint32_t imageId=0,issuedAt=0;
 No3Recipe no3;No3Profile no3Profile;
@@ -108,6 +106,9 @@ bool poll(){
         linked=false;calMask=0;if(WQ_FLOW_PHYSICAL)adc1=adc2=NAN;return false;}
     if(WQ_FLOW_PHYSICAL){adc1=word(res+19)==0xffff?NAN:word(res+19)/1000.0f;adc2=word(res+21)==0xffff?NAN:word(res+21)/1000.0f;}
     receiptSeq=word(res+15);receiptResult=word(res+17);calMask=word(res+11)&0x7f;remoteState=word(res+3);remoteChannel=word(res+5);remoteTemp=static_cast<int16_t>(word(res+7));
+#if defined(WQ_USB_BENCH)
+    dropMask=(word(res+11)>>8)&0x7f;
+#endif
     #if WQ_ESPNOW_FLOW
     const bool wasSynced=flowSynced;
     flowSynced=(word(res+11)&0x8000)!=0;
@@ -220,7 +221,7 @@ void no2Fault(const char* reason){
 void no2MoveLog(){
     no2Issued=false;benchConsole.printf("NO2 STEP %s\n",stepName(no2.step));
     if(batch.running()){benchConsole.printf("BATCH STEP %s 1 %s; manual confirmation: batch confirm 1\n",batchId,stepName(no2.step));return;}
-    if(no2.step==No2Step::ConfirmSample)benchConsole.println("Verify isolated vial contains 5 mL; then no2 confirm");
+    if(no2.step==No2Step::ConfirmSample)benchConsole.println("Check all three vials after the shared fill; verify 5 mL in this vial; then no2 confirm");
     if(no2.step==No2Step::Mix1||no2.step==No2Step::Mix2)benchConsole.println("Mix sample manually; then no2 confirm");
     if(no2.step==No2Step::Reaction)benchConsole.println("300 s reaction; ensure independent validated lighting before image");
     if(no2.step==No2Step::Complete){stopAll();benchConsole.println("NO2 COMPLETE supervised sequence only; concentration not computed");}
@@ -229,7 +230,15 @@ bool no2RemoteIdle(){
     return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
 }
 bool no2Preflight(){
-    if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no2Profile.valid()||outputs.gate.armed||!no2RemoteIdle()||(calMask&3)!=3)return false;
+    if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no2Profile.valid()||outputs.gate.armed||!no2RemoteIdle())return false;
+#if defined(WQ_USB_BENCH)
+    if(no2Profile.drops[0]){
+        if((dropMask&3)!=3)return false;
+        for(unsigned i=0;i<2;i++)if(!command(CHECK_DROP_BASE+1+i,uint16_t(no2Profile.drops[i])))return false;
+        return true;
+    }
+#endif
+    if((calMask&3)!=3)return false;
     // Query exact requested volumes without energising any outputs, before filling.
     if(!command(CHECK_VOLUME_BASE+1,uint16_t(no2Profile.r1Ul)))return false;
     return command(CHECK_VOLUME_BASE+2,uint16_t(no2Profile.r2Ul));
@@ -241,9 +250,9 @@ void no2Tick(){
     if(no2.confirmationExpired(now)){no2Fault("operator_timeout");return;}
     if(no2.step!=No2Step::Image&&no2.step!=No2Step::Reagent1&&no2.step!=No2Step::Reagent2&&!no2RemoteIdle()){no2Fault("unexpected_remote_state");return;}
     switch(no2.step){
-    case No2Step::Source:case No2Step::Sample:case No2Step::Drain:case No2Step::TotalDrain:{
-        const uint8_t channel=no2.step==No2Step::Source?1:no2.step==No2Step::Sample?2:no2.step==No2Step::Drain?3:7;
-        const uint32_t duration=channel==1?no2.profile.sourceMs:channel==2?no2.profile.sampleMs:channel==3?no2.profile.drainMs:no2.profile.totalDrainMs;
+    case No2Step::Sample:case No2Step::Drain:case No2Step::TotalDrain:{
+        const uint8_t channel=no2.step==No2Step::Sample?SAMPLE_RELAY:no2.step==No2Step::Drain?3:7;
+        const uint32_t duration=channel==SAMPLE_RELAY?no2.profile.sampleMs:channel==3?no2.profile.drainMs:no2.profile.totalDrainMs;
         if(!no2Issued){
             if(!no2RemoteIdle()||outputs.gate.armed){no2Fault("local_interlock");return;}
             if(!masterArm(now)||!masterPulse(channel,uint16_t(duration),8,now)){no2Fault("local_pulse");return;}
@@ -255,9 +264,12 @@ void no2Tick(){
         break;}
     case No2Step::Reagent1:case No2Step::Reagent2:{
         const uint8_t pump=no2.step==No2Step::Reagent1?1:2;
-        const uint16_t ul=uint16_t(pump==1?no2.profile.r1Ul:no2.profile.r2Ul);
+        uint16_t amount=uint16_t(pump==1?no2.profile.r1Ul:no2.profile.r2Ul),base=VOLUME_COMMAND_BASE;
+#if defined(WQ_USB_BENCH)
+        if(no2.profile.drops[0]){base=DROP_COMMAND_BASE;amount=uint16_t(no2.profile.drops[pump-1]);}
+#endif
         if(!no2Issued){
-            if(!no2RemoteIdle()||outputs.gate.armed||!command(CMD_ARM,0)||!command(VOLUME_COMMAND_BASE+pump,ul)){
+            if(!no2RemoteIdle()||outputs.gate.armed||!command(CMD_ARM,0)||!command(base+pump,amount)){
                 no2Fault("dose_rejected");return;
             }
             no2Seq=seq;issuedAt=millis();no2Issued=true;
@@ -294,15 +306,26 @@ bool no2Cli(const char* s){
         if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.active()||outputs.gate.armed||!no2RemoteIdle())benchConsole.println("REJECT busy_or_link");
         else{no2.reset(millis());no2Profile=No2Profile{};imageId=0;benchConsole.println("NO2 RESET; inspect and clean before configuring again");}return true;
     }
-    if(parseNumbers(s,"no2 profile",v,6)){
+#if defined(WQ_USB_BENCH)
+    const bool useDrops=parseNumbers(s,"no2 drops",v,6);
+#else
+    constexpr bool useDrops=false;
+#endif
+    if(useDrops||parseNumbers(s,"no2 profile",v,6)){
         if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||outputs.gate.armed||!no2RemoteIdle()){benchConsole.println("REJECT busy_or_link");return true;}
-        No2Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.r1Ul=v[2];p.r2Ul=v[3];p.drainMs=v[4];p.totalDrainMs=v[5];
+        No2Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.drainMs=v[4];p.totalDrainMs=v[5];
+#if defined(WQ_USB_BENCH)
+        if(useDrops){
+            for(unsigned i=0;i<2;i++)p.drops[i]=v[i+2];
+        }else
+#endif
+        {p.r1Ul=v[2];p.r2Ul=v[3];}
         if(!p.valid()){no2Profile=No2Profile{};benchConsole.println("REJECT profile");}
         else{no2Profile=p;gwAccepted=true;benchConsole.println("NO2 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
         return true;
     }
     if(!strcmp(s,"no2 start")){
-        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||!dirtyStore.clean()||!no2Preflight()||!dirtyStore.mark(1)||!no2.start(no2Profile,millis())){benchConsole.println("REJECT NO2 disabled/profile/calibration/interlock");return true;}
+        if(assayBlocked(AssayId::No2,no2,no3,nh3)||no2.step!=No2Step::Idle||!dirtyStore.clean()||!no2Preflight()||!dirtyStore.mark(ALL_VIALS)||!no2.start(no2Profile,millis())){benchConsole.println("REJECT NO2 disabled/profile/calibration/interlock");return true;}
         imageId=0;no2MoveLog();return true;
     }
     if(!strcmp(s,"no2 confirm")){
@@ -326,7 +349,7 @@ void no3Fault(const char* reason){
 void no3MoveLog(){
     no3Issued=false;benchConsole.printf("NO3 STEP %s\n",stepName(no3.step));
     if(batch.running()){benchConsole.printf("BATCH STEP %s 2 %s; manual confirmation: batch confirm 2\n",batchId,stepName(no3.step));return;}
-    if(no3.step==No3Step::ConfirmSample)benchConsole.println("Verify isolated vial contains 5 mL; then no3 confirm");
+    if(no3.step==No3Step::ConfirmSample)benchConsole.println("Check all three vials after the shared fill; verify 5 mL in this vial; then no3 confirm");
     if(no3.step==No3Step::Mix1||no3.step==No3Step::Mix2||no3.step==No3Step::Mix3)benchConsole.println("Mix sample manually; then no3 confirm");
     if(no3.step==No3Step::PowderAdd)benchConsole.println("Add 1/3 supplied scoop of powder manually; then no3 confirm to start mixing timer");
     if(no3.step==No3Step::PowderMix)benchConsole.println("Shake manually for 10 seconds; then no3 confirm");
@@ -337,7 +360,15 @@ bool no3RemoteIdle(){
     return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
 }
 bool no3Preflight(){
-    if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no3Profile.valid()||outputs.gate.armed||!no3RemoteIdle()||(calMask&NO3_CAL_MASK)!=NO3_CAL_MASK)return false;
+    if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!no3Profile.valid()||outputs.gate.armed||!no3RemoteIdle())return false;
+#if defined(WQ_USB_BENCH)
+    if(no3Profile.drops[0]){
+        if((dropMask&NO3_CAL_MASK)!=NO3_CAL_MASK)return false;
+        for(unsigned i=0;i<3;i++)if(!command(CHECK_DROP_BASE+3+i,uint16_t(no3Profile.drops[i])))return false;
+        return true;
+    }
+#endif
+    if((calMask&NO3_CAL_MASK)!=NO3_CAL_MASK)return false;
     // Query exact requested volumes without energising any outputs, before filling.
     if(!command(CHECK_VOLUME_BASE+3,uint16_t(no3Profile.r1Ul)))return false;
     if(!command(CHECK_VOLUME_BASE+4,uint16_t(no3Profile.r2Ul)))return false;
@@ -350,9 +381,9 @@ void no3Tick(){
     if(no3.confirmationExpired(now)){no3Fault("operator_timeout");return;}
     if(no3.step!=No3Step::Image&&no3.step!=No3Step::Reagent1&&no3.step!=No3Step::Reagent2&&no3.step!=No3Step::Reagent3&&!no3RemoteIdle()){no3Fault("unexpected_remote_state");return;}
     switch(no3.step){
-    case No3Step::Source:case No3Step::Sample:case No3Step::Drain:case No3Step::TotalDrain:{
-        const uint8_t channel=no3.step==No3Step::Source?1:no3.step==No3Step::Sample?2:no3.step==No3Step::Drain?4:7;
-        const uint32_t duration=channel==1?no3.profile.sourceMs:channel==2?no3.profile.sampleMs:channel==4?no3.profile.drainMs:no3.profile.totalDrainMs;
+    case No3Step::Sample:case No3Step::Drain:case No3Step::TotalDrain:{
+        const uint8_t channel=no3.step==No3Step::Sample?SAMPLE_RELAY:no3.step==No3Step::Drain?4:7;
+        const uint32_t duration=channel==SAMPLE_RELAY?no3.profile.sampleMs:channel==4?no3.profile.drainMs:no3.profile.totalDrainMs;
         if(!no3Issued){
             if(!no3RemoteIdle()||outputs.gate.armed){no3Fault("local_interlock");return;}
             if(!masterArm(now)||!masterPulse(channel,uint16_t(duration),8,now)){no3Fault("local_pulse");return;}
@@ -364,9 +395,12 @@ void no3Tick(){
         break;}
     case No3Step::Reagent1:case No3Step::Reagent2:case No3Step::Reagent3:{
         const uint8_t pump=no3.step==No3Step::Reagent1?3:no3.step==No3Step::Reagent2?4:5;
-        const uint16_t ul=uint16_t(pump==3?no3.profile.r1Ul:pump==4?no3.profile.r2Ul:no3.profile.r3Ul);
+        uint16_t amount=uint16_t(pump==3?no3.profile.r1Ul:pump==4?no3.profile.r2Ul:no3.profile.r3Ul),base=VOLUME_COMMAND_BASE;
+#if defined(WQ_USB_BENCH)
+        if(no3.profile.drops[0]){base=DROP_COMMAND_BASE;amount=uint16_t(no3.profile.drops[pump-3]);}
+#endif
         if(!no3Issued){
-            if(!no3RemoteIdle()||outputs.gate.armed||!command(CMD_ARM,0)||!command(VOLUME_COMMAND_BASE+pump,ul)){
+            if(!no3RemoteIdle()||outputs.gate.armed||!command(CMD_ARM,0)||!command(base+pump,amount)){
                 no3Fault("dose_rejected");return;
             }
             no3Seq=seq;no3IssuedAt=millis();no3Issued=true;
@@ -403,15 +437,26 @@ bool no3Cli(const char* s){
         if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.active()||outputs.gate.armed||!no3RemoteIdle())benchConsole.println("REJECT busy_or_link");
         else{no3.reset(millis());no3Profile=No3Profile{};no3ImageId=0;benchConsole.println("NO3 RESET; inspect and clean before configuring again");}return true;
     }
-    if(parseNumbers(s,"no3 profile",v,7)){
+#if defined(WQ_USB_BENCH)
+    const bool useDrops=parseNumbers(s,"no3 drops",v,7);
+#else
+    constexpr bool useDrops=false;
+#endif
+    if(useDrops||parseNumbers(s,"no3 profile",v,7)){
         if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||outputs.gate.armed||!no3RemoteIdle()){benchConsole.println("REJECT busy_or_link");return true;}
-        No3Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.r1Ul=v[2];p.r2Ul=v[3];p.r3Ul=v[4];p.drainMs=v[5];p.totalDrainMs=v[6];
+        No3Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.drainMs=v[5];p.totalDrainMs=v[6];
+#if defined(WQ_USB_BENCH)
+        if(useDrops){
+            for(unsigned i=0;i<3;i++)p.drops[i]=v[i+2];
+        }else
+#endif
+        {p.r1Ul=v[2];p.r2Ul=v[3];p.r3Ul=v[4];}
         if(!p.valid()){no3Profile=No3Profile{};benchConsole.println("REJECT profile");}
         else{no3Profile=p;gwAccepted=true;benchConsole.println("NO3 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
         return true;
     }
     if(!strcmp(s,"no3 start")){
-        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||!dirtyStore.clean()||!no3Preflight()||!dirtyStore.mark(2)||!no3.start(no3Profile,millis())){benchConsole.println("REJECT NO3 disabled/profile/calibration/interlock");return true;}
+        if(assayBlocked(AssayId::No3,no2,no3,nh3)||no3.step!=No3Step::Idle||!dirtyStore.clean()||!no3Preflight()||!dirtyStore.mark(ALL_VIALS)||!no3.start(no3Profile,millis())){benchConsole.println("REJECT NO3 disabled/profile/calibration/interlock");return true;}
         no3ImageId=0;no3MoveLog();return true;
     }
     if(!strcmp(s,"no3 confirm")){
@@ -472,7 +517,7 @@ void nh3Fault(const char* reason){
 void nh3MoveLog(){
     nh3Issued=false;benchConsole.printf("NH3 STEP %s\n",stepName(nh3.step));
     if(batch.running()){benchConsole.printf("BATCH STEP %s 3 %s; manual confirmation: batch confirm 3\n",batchId,stepName(nh3.step));return;}
-    if(nh3.step==Nh3Step::ConfirmSample)benchConsole.println("Verify isolated vial contains 5 mL; then nh3 confirm");
+    if(nh3.step==Nh3Step::ConfirmSample)benchConsole.println("Check all three vials after the shared fill; verify 5 mL in this vial; then nh3 confirm");
     if(nh3.step==Nh3Step::Mix1||nh3.step==Nh3Step::Mix2)benchConsole.println("Mix sample manually; then nh3 confirm");
     if(nh3.step==Nh3Step::Reaction)benchConsole.println("600 s reaction; ensure independent validated lighting before image");
     if(nh3.step==Nh3Step::Complete){stopAll();benchConsole.println("NH3 COMPLETE supervised sequence only; concentration not computed");}
@@ -481,7 +526,15 @@ bool nh3RemoteIdle(){
     return linked&&!elapsed(millis(),lastGood,LINK_LEASE_MS)&&remoteChannel==0&&remoteState==0;
 }
 bool nh3Preflight(){
-    if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!nh3Profile.valid()||outputs.gate.armed||!nh3RemoteIdle()||(calMask&NH3_CAL_MASK)!=NH3_CAL_MASK)return false;
+    if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!nh3Profile.valid()||outputs.gate.armed||!nh3RemoteIdle())return false;
+#if defined(WQ_USB_BENCH)
+    if(nh3Profile.drops[0]){
+        if((dropMask&NH3_CAL_MASK)!=NH3_CAL_MASK)return false;
+        for(unsigned i=0;i<2;i++)if(!command(CHECK_DROP_BASE+6+i,uint16_t(nh3Profile.drops[i])))return false;
+        return true;
+    }
+#endif
+    if((calMask&NH3_CAL_MASK)!=NH3_CAL_MASK)return false;
     // Query exact requested volumes without energising any outputs, before filling.
     if(!command(CHECK_VOLUME_BASE+6,uint16_t(nh3Profile.r1Ul)))return false;
     return command(CHECK_VOLUME_BASE+7,uint16_t(nh3Profile.r2Ul));
@@ -493,9 +546,9 @@ void nh3Tick(){
     if(nh3.confirmationExpired(now)){nh3Fault("operator_timeout");return;}
     if(nh3.step!=Nh3Step::Image&&nh3.step!=Nh3Step::Reagent1&&nh3.step!=Nh3Step::Reagent2&&!nh3RemoteIdle()){nh3Fault("unexpected_remote_state");return;}
     switch(nh3.step){
-    case Nh3Step::Source:case Nh3Step::Sample:case Nh3Step::Drain:case Nh3Step::TotalDrain:{
+    case Nh3Step::Sample:case Nh3Step::Drain:case Nh3Step::TotalDrain:{
         const uint8_t channel=nh3LocalChannel(nh3.step);
-        const uint32_t duration=channel==1?nh3.profile.sourceMs:channel==2?nh3.profile.sampleMs:channel==5?nh3.profile.drainMs:nh3.profile.totalDrainMs;
+        const uint32_t duration=channel==SAMPLE_RELAY?nh3.profile.sampleMs:channel==5?nh3.profile.drainMs:nh3.profile.totalDrainMs;
         if(!nh3Issued){
             if(!nh3RemoteIdle()||outputs.gate.armed){nh3Fault("local_interlock");return;}
             if(!masterArm(now)||!masterPulse(channel,uint16_t(duration),8,now)){nh3Fault("local_pulse");return;}
@@ -509,9 +562,12 @@ void nh3Tick(){
         break;}
     case Nh3Step::Reagent1:case Nh3Step::Reagent2:{
         const uint8_t pump=nh3Pump(nh3.step);
-        const uint16_t ul=uint16_t(pump==6?nh3.profile.r1Ul:nh3.profile.r2Ul);
+        uint16_t amount=uint16_t(pump==6?nh3.profile.r1Ul:nh3.profile.r2Ul),base=VOLUME_COMMAND_BASE;
+#if defined(WQ_USB_BENCH)
+        if(nh3.profile.drops[0]){base=DROP_COMMAND_BASE;amount=uint16_t(nh3.profile.drops[pump-6]);}
+#endif
         if(!nh3Issued){
-            if(!nh3RemoteIdle()||outputs.gate.armed||!command(CMD_ARM,0)||!command(VOLUME_COMMAND_BASE+pump,ul)){
+            if(!nh3RemoteIdle()||outputs.gate.armed||!command(CMD_ARM,0)||!command(base+pump,amount)){
                 nh3Fault("dose_rejected");return;
             }
             nh3Seq=seq;nh3IssuedAt=millis();nh3Issued=true;
@@ -553,15 +609,26 @@ bool nh3Cli(const char* s){
         if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.active()||outputs.gate.armed||!nh3RemoteIdle())benchConsole.println("REJECT busy_or_link");
         else{nh3.reset(millis());nh3Profile=Nh3Profile{};nh3ImageId=0;nh3Evidence=SampleEvidence{};nh3SessionId[0]=0;benchConsole.println("NH3 RESET; inspect and clean before configuring again");}return true;
     }
-    if(parseNumbers(s,"nh3 profile",v,6)){
+#if defined(WQ_USB_BENCH)
+    const bool useDrops=parseNumbers(s,"nh3 drops",v,6);
+#else
+    constexpr bool useDrops=false;
+#endif
+    if(useDrops||parseNumbers(s,"nh3 profile",v,6)){
         if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||outputs.gate.armed||!nh3RemoteIdle()){benchConsole.println("REJECT busy_or_link");return true;}
-        Nh3Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.r1Ul=v[2];p.r2Ul=v[3];p.drainMs=v[4];p.totalDrainMs=v[5];
+        Nh3Profile p;p.sourceMs=v[0];p.sampleMs=v[1];p.drainMs=v[4];p.totalDrainMs=v[5];
+#if defined(WQ_USB_BENCH)
+        if(useDrops){
+            for(unsigned i=0;i<2;i++)p.drops[i]=v[i+2];
+        }else
+#endif
+        {p.r1Ul=v[2];p.r2Ul=v[3];}
         if(!p.valid()){nh3Profile=Nh3Profile{};benchConsole.println("REJECT profile");}
         else{nh3Profile=p;gwAccepted=true;benchConsole.println("NH3 PROFILE staged RAM only; verify actual sample, drop volumes and drain timings");}
         return true;
     }
     if(!strcmp(s,"nh3 start")){
-        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||!dirtyStore.clean()||!nh3Preflight()||!dirtyStore.mark(4)||!nh3.start(nh3Profile,millis())){benchConsole.println("REJECT NH3 disabled/profile/calibration/interlock");return true;}
+        if(assayBlocked(AssayId::Nh3,no2,no3,nh3)||nh3.step!=Nh3Step::Idle||!dirtyStore.clean()||!nh3Preflight()||!dirtyStore.mark(ALL_VIALS)||!nh3.start(nh3Profile,millis())){benchConsole.println("REJECT NH3 disabled/profile/calibration/interlock");return true;}
         nh3ImageId=0;nh3NewSession();nh3MoveLog();return true;
     }
     if(!strcmp(s,"nh3 confirm")){
@@ -606,25 +673,35 @@ bool batchStart(uint32_t mask,bool scheduled){
         ||assayBlocked(AssayId::None,no2,no3,nh3)||!batchIdleRemote()
         ||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||!dirtyStore.clean())return false;
     const uint8_t need=batchRequiredCal(uint8_t(mask));
+#if defined(WQ_USB_BENCH)
+    const uint8_t counted=uint8_t((no2Profile.drops[0]?3:0)|(no3Profile.drops[0]?NO3_CAL_MASK:0)|(nh3Profile.drops[0]?NH3_CAL_MASK:0));
+    if((((dropMask&counted)|(calMask&~counted))&need)!=need)return false;
+#else
     if((calMask&need)!=need)return false;
-    uint32_t total=0;
-    if(mask&1){if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!no2Profile.valid())return false;total=no2Profile.totalDrainMs;}
-    if(mask&2){if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!no3Profile.valid()||(total&&total!=no3Profile.totalDrainMs))return false;total=no3Profile.totalDrainMs;}
-    if(mask&4){if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!nh3Profile.valid()||(total&&total!=nh3Profile.totalDrainMs))return false;total=nh3Profile.totalDrainMs;}
+#endif
+    uint32_t total=0,sample=0;
+    auto sharedTiming=[&](uint32_t fill,uint32_t drain){
+        if(sample&&(sample!=fill||total!=drain))return false;
+        sample=fill;total=drain;return true;
+    };
+    if(mask&1){if(!(WQ_ENABLE_NO2_SUPERVISED||WQ_FLOW_SIMULATED)||!no2Profile.valid()||!sharedTiming(no2Profile.sampleMs,no2Profile.totalDrainMs))return false;}
+    if(mask&2){if(!(WQ_ENABLE_NO3_SUPERVISED||WQ_FLOW_SIMULATED)||!no3Profile.valid()||!sharedTiming(no3Profile.sampleMs,no3Profile.totalDrainMs))return false;}
+    if(mask&4){if(!(WQ_ENABLE_NH3_SUPERVISED||WQ_FLOW_SIMULATED)||!nh3Profile.valid()||!sharedTiming(nh3Profile.sampleMs,nh3Profile.totalDrainMs))return false;}
     if((mask&1)&&!no2Preflight())return false;
     if((mask&2)&&!no3Preflight())return false;
     if((mask&4)&&!nh3Preflight())return false;
-    if(!dirtyStore.mark(uint8_t(mask))||!batch.start(uint8_t(mask),scheduled,millis()))return false;
+    if(!dirtyStore.mark(ALL_VIALS)||!batch.start(uint8_t(mask),scheduled,millis()))return false;
     snprintf(batchId,sizeof(batchId),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
     batchTotalMs=total;batchTotalIssued=false;routePrompt=0;batchOptical=false;
     benchConsole.printf("BATCH START %s mode=%s mask=%lu\n",batchId,scheduled?"scheduled":"manual",(unsigned long)mask);batchStatus();return true;
 }
 bool batchBeginPrep(uint8_t id){
     if(elapsed(millis(),batch.since,BATCH_LIMIT_MS)||routePrompt!=id||elapsed(millis(),routeAt,120000)||!batchIdleRemote()||!batch.beginPrep(id,millis()))return false;
+    const bool prefilled=batch.sampleInVials();
     routePrompt=0;bool ok=false;uint32_t now=millis();
-    if(id==1){ok=no2.start(no2Profile,now);imageId=0;no2MoveLog();}
-    else if(id==2){ok=no3.start(no3Profile,now);no3ImageId=0;no3MoveLog();}
-    else if(id==3){ok=nh3.start(nh3Profile,now);nh3ImageId=0;nh3NewSession();nh3MoveLog();}
+    if(id==1){ok=no2.start(no2Profile,now,prefilled);imageId=0;no2MoveLog();}
+    else if(id==2){ok=no3.start(no3Profile,now,prefilled);no3ImageId=0;no3MoveLog();}
+    else if(id==3){ok=nh3.start(nh3Profile,now,prefilled);nh3ImageId=0;nh3NewSession();nh3MoveLog();}
     if(!ok){batchFault("recipe_start");return false;}
     benchConsole.printf("BATCH SESSION {\"batch_id\":\"%s\",\"analyte\":\"%s\",\"session_id\":\"",batchId,batchName(id));
     if(id==3)benchConsole.print(nh3SessionId);else benchConsole.printf("%s-%u",batchId,unsigned(id));
@@ -719,7 +796,7 @@ void batchTick(){
     }
     const uint8_t next=batch.nextPrep();
     if(next&&batch.canPrep(next,now)){
-        if(routePrompt!=next){routePrompt=next;routeAt=now;benchConsole.printf("BATCH ROUTE %s %u; isolate feed and confirm batch route %u\n",batchId,unsigned(next),unsigned(next));}
+        if(routePrompt!=next){routePrompt=next;routeAt=now;benchConsole.printf("BATCH ROUTE %s %u; check all vials and confirm batch route %u\n",batchId,unsigned(next),unsigned(next));}
         else if(elapsed(now,routeAt,120000)){batchFault("route_timeout");}
     }else if(routePrompt){routePrompt=0;batchStatus();}
 }
@@ -772,7 +849,7 @@ void cleanStatus(){
 }
 void cleanMoveLog(){
     cleanIssued=false;cleanStatus();
-    if(cleaning.step==CleanStep::Route)benchConsole.printf("CLEAN ROUTE %u; confirm clean water, isolated feed, open waste path: clean route %u\n",unsigned(cleaning.owner),unsigned(cleaning.owner));
+    if(cleaning.step==CleanStep::Route)benchConsole.printf("CLEAN ROUTE %u; check waste path, %u mL/vial per pass, 60 s soak, second pass Y3-Y6 together: clean route %u\n",unsigned(cleaning.owner),unsigned(CLEAN_ML_PER_VIAL),unsigned(cleaning.owner));
     if(cleaning.step==CleanStep::Verify)benchConsole.printf("CLEAN VERIFY %u; inspect empty vial and verify rinse procedure, then clean verify %u\n",unsigned(cleaning.owner),unsigned(cleaning.owner));
 }
 void cleanFault(const char* reason){
@@ -783,19 +860,33 @@ void cleanTick(){
     if(!cleaning.active())return;
     const uint32_t now=millis();
     if(cleaning.expired(now)){cleanFault("timeout");return;}
-    if(!linked||elapsed(now,lastGood,LINK_LEASE_MS)||remoteState||remoteChannel||!dirtyStore.healthy()){cleanFault("interlock");return;}
+    if(!linked||!flowReady()||elapsed(now,lastGood,LINK_LEASE_MS)||remoteState||remoteChannel||!dirtyStore.healthy()){cleanFault("interlock");return;}
     const uint8_t channel=cleaning.channel();
-    if(channel){
+    const bool flushing=cleaning.flushing();
+    if(channel||flushing){
         if(!cleanIssued){
-            if(!cleanIdleRemote()||!masterArm(now)||!masterPulse(channel,uint16_t(cleaning.duration()),8,now)){
-                cleanFault("pulse_rejected");return;
-            }
+            if(!channel||!cleanIdleRemote()||!masterArm(now)){cleanFault("pulse_rejected");return;}
+            const auto& p=cleaning.profiles;
+            const bool issued=flushing
+                ?outputs.rinse(p[0].fillMs,p[0].drainMs,p[1].drainMs,p[2].drainMs,now)
+                :masterPulse(channel,uint16_t(cleaning.duration()),8,now);
+            if(!issued){cleanFault("pulse_rejected");return;}
             cleanPulseAt=now;cleanIssued=true;
         }else if(!outputs.gate.channel){
             if(!outputs.gate.armed||!elapsed(now,cleanPulseAt,cleaning.duration())){cleanFault("pulse_interrupted");return;}
             outputs.stop();
             if(!cleaning.pulseDone(now)){cleanFault("transition");return;}
             cleanMoveLog();
+        }else if(flushing){
+            const auto& gate=outputs.gate;
+            if(!gate.armed||!gate.openDrains||gate.started!=cleanPulseAt||gate.duration!=cleaning.duration()){
+                cleanFault("flush_interrupted");return;
+            }
+            if(gate.channel!=RINSE_RELAY&&cleaning.step==CleanStep::Fill){
+                // The gate keeps each valve open through its own calibrated tail.
+                // Keep the same issued pulse and clock until the last valve closes.
+                cleaning.move(CleanStep::Drain,now);cleanStatus();
+            }
         }else if(outputs.gate.channel!=channel){cleanFault("channel_mismatch");}
         return;
     }
@@ -820,11 +911,11 @@ bool cleanCli(const char* cmd){
     }
     if(parseNumbers(cmd,"clean start",v,1)){
         if(!(WQ_ENABLE_CLEAN_SUPERVISED||WQ_FLOW_SIMULATED)||!WQ_CONTROL_AVAILABLE||!WQ_COMMAND_LINK||assayRunning()
-            ||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||!flowReady()||v[0]<1||v[0]>ALL_VIALS||!dirtyStore.healthy()){
+            ||cleaning.step!=CleanStep::Idle||!cleanIdleRemote()||!flowReady()||v[0]!=ALL_VIALS||!dirtyStore.healthy()){
             benchConsole.println("REJECT clean start");return true;
         }
         const uint8_t m=uint8_t(v[0]);
-        for(uint8_t i=0;i<3;++i)if((m&(1u<<i))&&!cleanProfiles[i].valid()){benchConsole.println("REJECT missing clean profile");return true;}
+        if(!CleanPlan::compatible(m,cleanProfiles)){benchConsole.println("REJECT missing or inconsistent shared clean profiles");return true;}
         // Journal before any pulse, even if cleaning previously clean vials.
         if(!dirtyStore.mark(m)||!cleaning.start(m,cleanProfiles,millis())){benchConsole.println("REJECT dirty journal or plan");return true;}
         gwAccepted=true;cleanMoveLog();return true;
@@ -887,7 +978,12 @@ void printStatus(){
         float ppm=(133.42f*v*v*v-255.86f*v*v+857.39f*v)*0.5f*WQ_TDS_FACTOR;
         if(isfinite(ppm)&&raw>=0&&raw<2.3f&&t>=0&&t<=50&&ppm>=0&&ppm<=1000)benchConsole.printf(" tds_ppm=%.1f",ppm);else benchConsole.print(" tds=OUT_OF_RANGE");
     }else benchConsole.print(" tds=UNCALIBRATED_OR_INVALID");
-    benchConsole.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u\n",unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()));
+#if defined(WQ_USB_BENCH)
+    benchConsole.printf(" flow_sync=%u",unsigned(flowReady()));
+#endif
+    benchConsole.printf(" cal_mask=0x%02x all_calibrated=%u dirty_mask=%u storage_ok=%u relay_mask=%u clean_step=%s\n",
+        unsigned(calMask),unsigned(calMask==0x7f),unsigned(dirtyStore.mask()),unsigned(dirtyStore.healthy()),
+        unsigned(outputs.gate.outputMask()),cleanStepName(cleaning.step));
 }
 
 void operatorStop(){
@@ -903,9 +999,42 @@ void operatorStop(){
 #if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
 // UART maintenance is separate from the authenticated network command parser.
 // STOP is processed before workflow dispatch; other service commands retain their interlocks.
+#if defined(WQ_USB_BENCH)
+static bool usbObserved=false;
+static uint32_t usbSeenAt=0;
+static void usbSupervisionTick(uint32_t now){
+    if(!usbObserved || !elapsed(now,usbSeenAt,5000))return;
+    usbObserved=false;
+    if(batch.running()||cleaning.active()){
+        operatorStop();
+        Serial.println("USB FAULT supervision_lost");
+    }
+}
+#endif
 bool masterServiceCli(const char* service){
     if(!service)return false;
     uint32_t v[2]={};
+#if defined(WQ_USB_BENCH)
+    // This build has no network console. Keep the same boot/sequence checks,
+    // accepted command set, operator prompts and hardware interlocks.
+    if(!strcmp(service,"usb status")){
+        usbSeenAt=millis();usbObserved=true;
+        printStatus();batchStatus();cleanStatus();
+        const auto cal=(no2Profile.valid()?1:0)|(no3Profile.valid()?2:0)|(nh3Profile.valid()?4:0);
+        const bool imaging=batch.running()&&batch.work==BatchWork::Image;
+        const unsigned staged=(no2Profile.drops[0]?1u:0u)|(no3Profile.drops[0]?2u:0u)|(nh3Profile.drops[0]?4u:0u);
+        Serial.printf("USB DROPS %u %u\n",unsigned(dropMask),staged);
+        Serial.printf("USB MASTER %s %lu %u %u %u %u %lu\n",gwBoot,(unsigned long)gwSequence.last,
+            unsigned(flowReady()),unsigned(cal),unsigned(CleanPlan::compatible(ALL_VIALS,cleanProfiles)),
+            unsigned(imaging&&batchOptical),(unsigned long)(imaging&&batchImageIssued(batch.owner)?batchCaptureId(batch.owner):0));
+        return false;
+    }
+    if(!strncmp(service,"gw ",3)){
+        if(!usbObserved||elapsed(millis(),usbSeenAt,5000))Serial.println("GW ERROR status_required");
+        else gatewayCli(service);
+        return false;
+    }
+#endif
     if(!strcmp(service,"status")){
         benchConsole.serviceReply=true;printStatus();benchConsole.serviceReply=false;
     }else if(!strcmp(service,"stop")||!strcmp(service,"flow estop")){
@@ -915,7 +1044,7 @@ bool masterServiceCli(const char* service){
         Serial.println("SERVICE REJECT workflow owns controls; stop or status only");
     }else if(parseNumbers(service,"outpulse",v,2)){
         // Local physical output test; never arm or pulse the remote dosing pumps.
-        bool ok=WQ_ENABLE_CAL_PULSE&&v[0]>=1&&v[0]<=8&&v[0]!=6
+        bool ok=WQ_ENABLE_CAL_PULSE&&relayAssigned(v[0])
             &&v[1]>=CAL_MIN_MS&&v[1]<=MAX_PULSE_MS
             &&flowReady()&&!outputs.gate.armed&&!outputs.gate.channel&&!remoteState&&!remoteChannel
             &&!assayBlocked(AssayId::None,no2,no3,nh3)&&dirtyStore.mark(ALL_VIALS);
@@ -995,11 +1124,6 @@ void setup(){
 #if defined(WQ_LIGHT_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
     lightBegin();
 #endif
-#if defined(WQ_SOURCE_PUMP_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
-    // OUT1 is the source pump. Set the output latch before enabling GPIO drive.
-    digitalWrite(EITEK_RELAYS[0], WQ_SOURCE_PUMP_OFF_LEVEL);
-    pinMode(EITEK_RELAYS[0], OUTPUT);
-#endif
     outputs.begin();benchConsole.begin(115200);snprintf(gwBoot,sizeof(gwBoot),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());dirtyStore.begin();if(!WQ_FLOW_PHYSICAL){Wire.begin(9,8);Wire.setTimeOut(25);
     adcReady=ads.begin(WQ_ADS_ADDRESS,&Wire);if(adcReady)ads.setGain(GAIN_TWOTHIRDS);}
     bus.begin(18,17);
@@ -1009,12 +1133,12 @@ void setup(){
     benchConsole.println("EITEK bench V2: status | inventory | arm | pulse CH MS | calpulse CH MS | volume CH UL | capture | stop");
     inventory(true,false);
     startWifiOnboarding(true); startBenchConsole();
-    benchConsole.println("CLEAN supervised: clean status | clean profile ID SOURCE FILL SETTLE DRAIN TOTAL CYCLES | clean start MASK");
+    benchConsole.println("CLEAN Y6 10 mL/vial: clean status | clean profile ID 0 FILL_MS 60000 DRAIN_MS TOTAL_MS 2 | clean start 7");
     cleanStatus();
     benchConsole.println("BATCH supervised: batch start manual MASK | batch start scheduled | batch status");
-    benchConsole.println("NH3 supervised only: nh3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
-    benchConsole.println("NO3 supervised only: no3 profile SOURCE_MS SAMPLE_MS R1_UL R2_UL R3_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
-    benchConsole.println("NO2 supervised only: no2 profile/source/sample/r1/r2/drain/total (see docs), no2 start | confirm | image ID | reset | status");
+    benchConsole.println("NH3 supervised only: nh3 profile 0 SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
+    benchConsole.println("NO3 supervised only: no3 profile 0 SAMPLE_MS R1_UL R2_UL R3_UL DRAIN_MS TOTAL_MS | start | confirm | image ID | reset | status");
+    benchConsole.println("NO2 supervised only: no2 profile 0 SAMPLE_MS R1_UL R2_UL DRAIN_MS TOTAL_MS (see docs), no2 start | confirm | image ID | reset | status");
 }
 void loop(){
 #if defined(WQ_LIGHT_OFF_LEVEL) && !WQ_ENABLE_OUTPUTS
@@ -1030,9 +1154,15 @@ void loop(){
     if(nextGeneration!=gatewayGeneration){gatewayGeneration=nextGeneration;outputs.stop();linked=false;flowSynced=false;bus.invalidateSession();}
 #endif
 #if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
+#if defined(WQ_USB_BENCH)
+    usbSupervisionTick(now);
+#endif
     if(masterServiceCli(benchConsole.serviceLine()))return;
-    benchConsole.observeTwin(now,outputs.gate.channel,linked&&!elapsed(now,lastGood,LINK_LEASE_MS),
-        cleaning.active()?cleaning.owner:batch.running()?batch.owner:0);
+    const uint8_t activeRelay=outputs.gate.channel;
+    // A shared fill has no single destination vial, even when one assay owns the step.
+    const bool sharedFill=activeRelay==SAMPLE_RELAY||activeRelay==RINSE_RELAY||outputs.gate.openDrains;
+    benchConsole.observeTwin(now,activeRelay,linked&&!elapsed(now,lastGood,LINK_LEASE_MS),
+        sharedFill?0:cleaning.active()?cleaning.owner:batch.running()?batch.owner:0,outputs.gate.outputMask());
 #endif
 #if WQ_ESPNOW_DRYRUN
     if(dryPaused&&elapsed(now,dryPauseAt,3000)){dryPaused=false;benchConsole.println("DRY RESUME heartbeat");}
@@ -1103,8 +1233,8 @@ void loop(){
         if(!masterArm(millis())){benchConsole.println("REJECT: outputs disabled");return;}
         if(!command(CMD_ARM,0))outputs.stop();else remoteState=1;benchConsole.println(outputs.gate.armed?"ARM request accepted":"REJECT");}
     else if(parsePulse(s,"pulse",ch,ms)){
-        // Reserve OUT6 for inactive vial. No concurrent local/remote loads during bench tests.
-        bool ok=ch>=1&&ch<=8&&ch!=6&&ms<=MAX_PULSE_MS&&linked&&remoteState==1&&remoteChannel==0&&masterPulse(ch,ms,8,millis());
+        // Y1 is intentionally unconnected. No concurrent local/remote loads during bench tests.
+        bool ok=relayAssigned(ch)&&ms<=MAX_PULSE_MS&&linked&&remoteState==1&&remoteChannel==0&&masterPulse(ch,ms,8,millis());
         benchConsole.println(ok?"OK":"REJECT");
     }else if(parseNumbers(s,"calpulse",args,2)||parseNumbers(s,"volume",args,2)){
         outputs.tick(millis());const bool raw=!strncmp(s,"calpulse ",9);

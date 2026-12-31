@@ -1,5 +1,6 @@
 #pragma once
 #include "No2Recipe.h"
+#include "PortMap.h"
 namespace wq {
 // Candidate method from retailer listing; verify original kit leaflet before operation.
 constexpr uint32_t NH3_SAMPLE_UL=5000;
@@ -12,8 +13,7 @@ using Nh3Profile=No2Profile;
 using Nh3Recipe=TwoLiquidRecipe<NH3_REACTION_MS>;
 inline uint8_t nh3LocalChannel(Nh3Step s){
     switch(s){
-    case Nh3Step::Source:return 1;
-    case Nh3Step::Sample:return 2;
+    case Nh3Step::Sample:return SAMPLE_RELAY;
     case Nh3Step::Drain:return 5;
     case Nh3Step::TotalDrain:return 7;
     default:return 0;

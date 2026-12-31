@@ -9,6 +9,9 @@
 #ifndef WQ_WIFI_SENSOR_RAW
 #define WQ_WIFI_SENSOR_RAW 0
 #endif
+#ifndef WQ_WIFI_PT100_DIAG
+#define WQ_WIFI_PT100_DIAG 0
+#endif
 static_assert(!WQ_SLAVE_SENSOR_CHECK||(!WQ_ENABLE_OUTPUTS&&!WQ_ENABLE_RS485&&!WQ_ESPNOW_READONLY&&!WQ_ESPNOW_FLOW),
     "Sensor commissioning is local-only and must not drive outputs or use radio");
 #if WQ_WIFI_SENSOR_RAW
@@ -46,7 +49,7 @@ inline float sensorPinMillivolts(uint8_t pin){
 }
 #endif
 #if WQ_WIFI_SENSOR_RAW
-inline void sendWifiSensorRaw(){
+inline void sendWifiSensorRaw(Adafruit_MAX31865& rtd, bool ready){
     static uint32_t boot=0, sequence=0;
     if(benchConsole.availableForWrite()<512)return;
     if(!boot||sequence==UINT32_MAX){
@@ -57,12 +60,41 @@ inline void sendWifiSensorRaw(){
     char phValue[8]="null",tdsValue[8]="null";
     if(isfinite(ph))snprintf(phValue,sizeof(phValue),"%d",int(ph));
     if(isfinite(tds))snprintf(tdsValue,sizeof(tdsValue),"%d",int(tds));
-    benchConsole.printf("SENSOR DIAG {\"schema\":1,\"source\":\"slave_adc1\",\"calibrated\":false,"
+    const char* rtdFields="\"rtd_raw\":null,\"rtd_fault\":null";
+#if WQ_WIFI_PT100_DIAG
+    // begin() always returns true in Adafruit MAX31865 1.6.2. Verify SPI by
+    // reading back distinct thresholds before accepting a conversion.
+    constexpr unsigned schema=2;
+    char diagnostic[112];
+    if(ready){
+        rtd.setThresholds(0,0xfffe);
+        ready=rtd.getLowerThreshold()==0 && rtd.getUpperThreshold()==0xfffe;
+    }
+    if(ready){
+        const uint16_t raw=rtd.readRTD();
+        uint8_t fault=rtd.readFault(MAX31865_FAULT_NONE);
+        fault|=rtd.readFault(MAX31865_FAULT_AUTO);
+        rtd.enableBias(false);
+        if(fault)rtd.clearFault();
+        snprintf(diagnostic,sizeof(diagnostic),
+            "\"rtd_raw\":%u,\"rtd_fault\":%u,\"rtd_spi_ok\":true,\"rtd_wires\":%u",
+            unsigned(raw),unsigned(fault),unsigned(WQ_PT100_WIRES));
+    }else{
+        snprintf(diagnostic,sizeof(diagnostic),
+            "\"rtd_raw\":null,\"rtd_fault\":null,\"rtd_spi_ok\":false,\"rtd_wires\":%u",
+            unsigned(WQ_PT100_WIRES));
+    }
+    rtdFields=diagnostic;
+#else
+    constexpr unsigned schema=1;
+    (void)rtd;(void)ready;
+#endif
+    benchConsole.printf("SENSOR DIAG {\"schema\":%u,\"source\":\"slave_adc1\",\"calibrated\":false,"
         "\"peer\":\"%012llx\",\"boot\":%lu,\"sequence\":%lu,\"age_ms\":0,"
-        "\"ph_pin_mv\":%s,\"tds_pin_mv\":%s,\"rtd_raw\":null,\"rtd_fault\":null,"
+        "\"ph_pin_mv\":%s,\"tds_pin_mv\":%s,%s,"
         "\"ph\":null,\"tds_ppm\":null,\"temperature_c\":null}\n",
-        (unsigned long long)(ESP.getEfuseMac()&0xffffffffffffULL),
-        (unsigned long)boot,(unsigned long)++sequence,phValue,tdsValue);
+        schema,(unsigned long long)(ESP.getEfuseMac()&0xffffffffffffULL),
+        (unsigned long)boot,(unsigned long)++sequence,phValue,tdsValue,rtdFields);
 }
 #endif
 inline void sensorCheckRead(Adafruit_MAX31865& rtd,bool ready,float ref){

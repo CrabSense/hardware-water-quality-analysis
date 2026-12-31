@@ -3,6 +3,10 @@
 Targets: EITEK WERS3-8IO-4AI (master, 4 MB flash) and ESP32-S3 N16R8 (slave, 16 MB flash / 8 MB PSRAM).
 Legacy root sketch and drivers remain for reference only, excluded from the new build. The root sketch deliberately fails compilation, including Arduino IDE. Do NOT remove this guard or flash legacy firmware onto V2 wiring. Draft legacy PR #1 is superseded by the V2 declared inventory; do not merge it. CI checks target isolation, default output locks and explicit production build gates.
 
+## EITEK relay wiring (inventory revision 3)
+
+Leave Y1 (GPIO20) disconnected. The relay can switch during reset before firmware takes control. Y2 (GPIO19) sends sample directly to all three vials once per assay or batch. Y6 (GPIO40) delivers two timed rinses targeting 10 mL per vial per pass. Recalibrate each outlet before use. Even a single test requires all three vials and a full `clean start 7` before the next run. See the [production runbook](docs/WF04_PRODUCTION_RUNBOOK.md) for compatible profiles and confirmations.
+
 ## Production WF04 demo
 
 Use the [WF04 production runbook](docs/WF04_PRODUCTION_RUNBOOK.md) with the station's already accepted wiring, calibration and local credentials. The paired targets are `eitek-production` and `slave-production`; they combine physical ESP-NOW, authenticated Kiosk Wi-Fi transport and supervised assays. Plain `pio run`, the onboarding targets and the simulated flow targets do not provide this production configuration.
@@ -88,6 +92,6 @@ Manual mask 1..7 or scheduled request (all three). Independent reaction timers w
 
 ### P1.6 supervised cleaning
 
-Persistent dirty mask on EITEK, written before any assay or manual ARM. Unknown boot state = all 3 dirty; new assays require clean journal. Per-vial timed initial drain, 1–5 water rinse cycles, manual route and final verification, shared waste drain each cycle; no reserve vial or reagent pumps. Disabled by default; see [cleaning](docs/v2-clean.md). No automatic proof of residue removal or power-loss resume. V4 unchanged.
+Persistent dirty mask on EITEK, written before any assay or manual ARM. Unknown boot state = all 3 dirty; new assays require clean journal. After the initial drain, Y6 fills all three vials. After a 60 s soak, Y6 runs again with Y3–Y5 open. Each valve drains for its own calibrated time after Y6 stops. Y7 runs separately once the valves close. Verify each vial after the final drain. Disabled by default; see [cleaning](docs/v2-clean.md). No automatic proof of residue removal or power-loss resume. V4 unchanged.
 
 P2.1.2: [UART gateway request/ack protocol](docs/v2-gateway.md); Modbus V4 unchanged. Legacy console remains for physically supervised bench use, not concurrent with Kiosk.

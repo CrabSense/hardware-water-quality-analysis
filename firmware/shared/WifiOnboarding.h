@@ -3,7 +3,7 @@
 #include "Hardware.h"
 #include "Inventory.h"
 
-#if defined(WQ_WIFI_ONBOARDING) && WQ_WIFI_ONBOARDING
+#if defined(WQ_WIFI_ONBOARDING) && WQ_WIFI_ONBOARDING && !defined(WQ_USB_BENCH)
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <Preferences.h>

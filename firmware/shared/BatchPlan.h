@@ -18,6 +18,9 @@ struct BatchPlan {
         if(held()||!m||m>7||(scheduled&&m!=7))return false;
         *this=BatchPlan{};mask=m;since=now;state=BatchState::Running;return true;
     }
+    // A previous prep can only release ownership after its shared Y2 fill
+    // and all operator confirmations. Imaging never empties a vial.
+    bool sampleInVials()const{return reacting!=0||imaged!=0;}
     uint8_t nextPrep()const{
         const uint8_t order[]={3,1,2};
         for(auto id:order)if((mask&batchBit(id))&&!(started&batchBit(id)))return id;

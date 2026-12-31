@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>WaterBench · Trạm thực</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#143c43;background:#f1f6f5;margin:0}
+header{background:#0b383f;color:white}
+nav,main{width:min(1130px,94%);margin:auto}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:17px 0}nav b{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.5px}
+nav span{color:#c8ebea}svg{width:32px;height:32px}
+main{padding:26px 0}h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:19px;letter-spacing:-.35px}
+.muted,small{color:#587379}.status{font-weight:600;padding:6px 14px;border-radius:30px;font-size:14px}
+.good{background:#d2f3e6;color:#046957}.bad{background:#ffe4dc;color:#98361d}
+#notice{margin:18px 0;background:#fff3d7;border:1px solid #efdcad;border-left:4px solid #cf8a13;border-radius:10px;padding:14px 18px;color:#694914}
+#notice.ok{background:#ddf3ec;color:#165b50;border-color:#87d5c1}
+#notice b{font-size:17px}#detail{margin-top:3px}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+section,.cards article{background:white;border:1px solid #d8e6e4;border-radius:14px;padding:16px 19px}
+article>strong{display:block;margin:3px 0;font-size:22px;letter-spacing:-.55px}
+small{font-size:13px}section>.row{padding-bottom:11px}
+.port{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-height:39px;border-top:1px solid #edf2f2;font-size:14px}
+.port b{color:#226262;font-weight:600}.port span:last-child{font-size:13px;color:#64777b}
+.port.on{background:#dcf9ed;font-weight:600}.port.on span:last-child{color:#006452}
+.port.skip{color:#84969a}.port.unlinked{color:#7a8a91}
+#sensors{padding:13px 17px;margin-top:16px;font-size:14px}footer{font-size:13px;padding:14px 0;color:#587379}
+a{color:#106760;text-underline-offset:3px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:460px){section,.cards article{padding:12px}article>strong{font-size:18px}.port{grid-template-columns:42px 1fr auto}nav span{font-size:13px}}
+</style>
+</head>
+<body>
+<header><nav><b><svg viewBox="0 0 32 32" fill="none" stroke="#79e8ce" stroke-width="2.2"><path d="M16 3C13 8 6 14 6 19a10 10 0 1 0 20 0C26 14 19 8 16 3Z"/><path d="M6 19Q11 16 16 19T26 19"/></svg>WaterBench</b><span id="station">Kiosk cục bộ · Chỉ theo dõi</span></nav></header>
+<main>
+<div class="row"><div><h1>Trạng thái trạm</h1><p class="muted">Dữ liệu từ EITEK và ESP32-S3 qua Kiosk</p></div><span class="status bad" id="state">Đang kết nối</span></div>
+<div id="notice" role="status"><b id="title">Đang chờ hai bo</b><p id="detail">Chưa nhận được dữ liệu mới.</p></div>
+<div id="readings" hidden>
+<div class="cards">
+<article><span class="muted">ESP-NOW</span><strong id="link"></strong><small id="armed"></small></article>
+<article><span class="muted">Bơm định lượng</span><strong id="cal"></strong><small>Đã hiệu chỉnh</small></article>
+<article><span class="muted">Ly phản ứng</span><strong id="dirty"></strong><small id="wash"></small></article>
+<article><span class="muted">Mẻ phân tích</span><strong id="batch"></strong><small id="profiles"></small></article>
+</div>
+<div class="grid">
+<section><div class="row"><h2>EITEK · Relay</h2><small>Bo chính · v3</small></div><div id="master"></div></section>
+<section><div class="row"><h2>ESP32-S3 · Định lượng</h2><small>Bo phụ · v2</small></div><div id="slave"></div></section>
+</div>
+<section id="sensors" class="row"></section>
+</div>
+<footer class="row"><span>Chỉ hiển thị trạng thái do firmware báo. Chưa xác nhận dòng chảy hay thể tích thực tế.</span><a href="../../tools/waterbench-calibration.html" target="_blank" rel="noopener">Mở trang hiệu chỉnh USB ↗</a></footer>
+<small>Kết nối USB có thể làm bo khởi động lại. Giữ tải cách ly khi chuyển sang USB. Để làm mới phiên theo dõi sau 2 giờ, mở lại waterbench_station.pyw.</small>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const set=(id,value)=>{el(id).textContent=value};
+const outputs=['Bỏ trống','Nước mẫu · cả 3 ly','Xả ly NO₂','Xả ly NO₃','Xả ly NH₃','Nước cất · cả 3 ly','Xả tổng','Đèn'];
+const reagents=['NO₂ · Thuốc thử 1','NO₂ · Thuốc thử 2','NO₃ · Thuốc thử 1','NO₃ · Thuốc thử 2','NO₃ · Thuốc thử 3','NH₃ · Thuốc thử 1','NH₃ · Thuốc thử 2','Dự phòng'];
+const steps={idle:'Đang nghỉ',route:'Chờ xác nhận đường nước',initial_drain:'Đang xả ban đầu',initial_total:'Đang xả tổng',fill:'Đang cấp nước cất',settle:'Đang ngâm',drain:'Đang xả',total:'Đang xả tổng',verify:'Chờ kiểm tra ly',complete:'Đã rửa xong',fault:'Lỗi rửa'};
+const count=n=>n.toString(2).split('1').length-1;
+const num=x=>typeof x==='string'&&/^(0x[0-9a-f]+|[0-9]+)$/i.test(x)?Number(x):NaN;
+function rows(id,names,live,known){
+ const body=el(id);body.replaceChildren();
+ names.forEach((name,i)=>{
+  const skip=id==='master'?i===0:i===7, on=known&&live(i);
+  const line=document.createElement('div');line.className='port '+(on?'on':skip?'skip':known?'':'unlinked');
+  const fields=[(id==='master'?'Y':'CH')+(i+1),name,!known?'Chưa rõ':on?'Đang bật':skip?'—':'Tắt'];
+  fields.forEach((s,k)=>{const item=document.createElement(k?'span':'b');item.textContent=s;line.append(item)});
+  body.append(line);
+ });
+}
+let last=0;
+function clearFrame(reason){
+ last=0;el('readings').hidden=true;el('state').className='status bad';set('state','Chưa có dữ liệu mới');
+ el('notice').className='';set('station','Kiosk cục bộ · Chỉ theo dõi');
+ set('title',({identity:'Hai bo khác hồ sơ trạm',boards:'Kiosk đang chờ nhận diện hai bo',kiosk:'Chưa đọc được Kiosk',waiting:'Đang chờ dữ liệu thiết bị'})[reason]||'Tín hiệu đã cũ');
+ set('detail','Kiểm tra Kiosk và mạng Wi-Fi của trạm. Dữ liệu cũ đã được ẩn.');
+}
+window.showBench=f=>{
+ const age=Date.now()-f.at;
+ if(f.error||!Number.isFinite(age)||age>6500||age< -1000)return clearFrame(f.error);
+ const t=f.t, linked=t.link==='1', relays=num(t.relay_mask), ch=num(t.slave_ch), cm=num(t.cal_mask), dm=num(t.dirty_mask);
+ if(![relays,ch,cm,dm].every(Number.isInteger)||relays>255||ch>7||cm>127||dm>7)return clearFrame('waiting');
+ last=f.at;
+ set('station','Kiosk  '+f.ip+'  ·  Chỉ theo dõi');set('state','Cập nhật lúc '+new Date(f.at).toLocaleTimeString('vi-VN'));
+ el('state').className='status good';
+ set('link',linked?'Đã kết nối':'Mất liên kết');set('armed',t.armed==='0'?'EITEK chưa bật ARM':'Kiểm tra ARM');
+ set('cal',linked?count(cm)+' / 7 kênh':'Chưa rõ');set('dirty',count(dm)+' / 3 cần rửa');
+ set('wash',steps[t.clean_step]||t.clean_step||'Chưa rõ');
+ set('batch',f.active?'Đang giữ mẻ':f.startPending?'Chờ phản hồi':'Không có mẻ');
+ set('profiles','Hồ sơ đo '+(f.profiles.assay||0)+'/3 · rửa '+(f.profiles.clean||0)+'/3');
+ const issues=[];
+ if(!linked)issues.push('Mất liên kết ESP-NOW.');
+ if(t.storage_ok!=='1'||!f.spoolCapacity)issues.push('Cần kiểm tra bộ nhớ.');
+ if(f.recoveryRequired)issues.push('Kiosk yêu cầu kiểm tra tại chỗ sau khởi động hoặc mất kết nối.');
+ if(!f.gatewayReady&&!f.recoveryRequired)issues.push('Chờ xác thực phiên điều khiển.');
+ if(linked&&cm!==127)issues.push('Cần hiệu chỉnh '+(7-count(cm))+' kênh định lượng.');
+ if(dm)issues.push('Cần rửa và xác minh '+['NO₂','NO₃','NH₃'].filter((v,i)=>dm&(1<<i)).join(', ')+'.');
+ if(!f.recoveryRequired&&f.prompt.message)issues.unshift((f.prompt.analyte||'')+' · '+f.prompt.message);
+ const ready=f.scheduleReadiness==='ready'&&!issues.length&&f.profiles.assay===3;
+ set('title',f.recoveryRequired?'Chờ kiểm tra tại trạm':f.active?'Đang theo dõi mẻ':ready?'Kiosk báo sẵn sàng':'Chưa sẵn sàng chạy mẻ');
+ set('detail',issues.join(' ')||'Kiểm tra hồ sơ đã đo và trạng thái trạm trước khi vận hành.');
+ el('notice').className=ready?'ok':'';
+ rows('master',outputs,i=>!!(relays&(1<<i)),true);rows('slave',reagents,i=>ch===i+1,linked);
+ el('sensors').replaceChildren();
+ for(const [name,v,unit] of [['Nhiệt độ',t.temp_c,' °C'],['pH',t.ph,''],['TDS',t.tds,'']]){
+  const item=document.createElement('span');
+  item.textContent=name+'   ·   '+(linked&&typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v)?v+unit:'Chưa có số đo hợp lệ');
+  el('sensors').append(item);
+ }
+ el('readings').hidden=false;
+};
+function read(){
+ if(last&&Date.now()-last>6500)clearFrame();
+ const s=document.createElement('script');s.src='waterbench-frame.js?v='+Date.now();
+ s.onload=()=>s.remove();s.onerror=()=>{s.remove();clearFrame('kiosk')};document.head.append(s);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)read()});
+read();setInterval(read,1400);
+</script>
+</body>
+</html>

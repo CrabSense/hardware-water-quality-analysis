@@ -1,0 +1,1920 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Kiểm tra WaterBench · CrabSense</title>
+<style>
+:root{color-scheme:light;--ink:#172e36;--mid:#516871;--muted:#657b82;--hair:#dce5e6;--soft:#f1f6f6;--teal:#00796e;--mint:#e5f6f1;--red:#c5333c;--amber:#965a0c;--mono:Consolas,"Courier New",monospace;font:14px/1.48 "Segoe UI",Arial,sans-serif;color:var(--ink);background:#f3f6f7}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{background:white;font-weight:600;border:1px solid #cfdbdc;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;min-height:40px;transition:background .15s,border-color .15s}button:hover:not(:disabled){background:#edf7f4;border-color:#83bfb4}button:active:not(:disabled){transform:translateY(1px)}button:disabled,select:disabled,input:disabled{cursor:not-allowed;opacity:.53}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #37bba8;outline-offset:2px}
+button.main{background:var(--teal);color:white;border-color:var(--teal)}button.main:hover:not(:disabled){background:#00665d}button.stop{background:var(--red);color:white;border-color:var(--red);letter-spacing:.03em}button.stop:hover:not(:disabled){background:#ac242e}button.stop:disabled{opacity:1;color:#b45055;background:#fff1f1;border-color:#f4d5d6}button.clear{padding:0 7px;border-color:transparent;background:transparent;color:var(--mid)}button.small{font-size:13px;padding:0 11px;min-height:34px}
+[hidden]{display:none!important}.i{width:18px;height:18px;display:inline-block;vertical-align:middle;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wrap{width:min(1160px,94%);margin:auto}.row,.between,.toolbar,.brand,.nav,.tag,.name,.entry,.subrow{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.grow{flex:1;min-width:0}.stack{display:grid;gap:14px}.muted,small{color:var(--muted)}small{font-size:12.5px}code,.mono,.code{font:600 13px/1.5 var(--mono);font-variant-numeric:tabular-nums}code{background:var(--soft);padding:3px 7px;border-radius:5px;overflow-wrap:anywhere}
+header{position:sticky;top:0;background:#fff;z-index:8;border-bottom:1px solid var(--hair)}header .wrap{height:70px}.brand{font-size:21px;font-weight:750;letter-spacing:-.6px;gap:9px}.brand span{border-left:1px solid var(--hair);margin-left:6px;padding-left:16px;color:var(--mid);font-size:15px;font-weight:500;letter-spacing:0}.logo{width:36px;height:36px}
+main.wrap{padding:27px 0 18px}.heading{margin-bottom:20px}.heading>div:first-child{flex-wrap:wrap}h1{font-size:27px;letter-spacing:-.8px;line-height:1.3}h2{font-size:19px;letter-spacing:-.4px;line-height:1.32}h3{font-size:14px;font-weight:650}.tag,.code{width:fit-content;white-space:nowrap;background:#e5ebed;color:#4c636c;border-radius:30px;font-size:12.5px;font-weight:600;padding:5px 11px;gap:7px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}.ok{color:var(--teal)}.bad{color:var(--red)}.tag.ok,.demoOn{background:var(--mint);color:var(--teal)}.tag.sim,.warn{background:#fff2d9;color:var(--amber)}.tag.bad{background:#fff0ef;color:#ae2837}
+.board{display:grid;grid-template-columns: minmax(375px, .93fr) minmax(435px,1.25fr);gap:20px;align-items:start}.card{background:#fff;border:1px solid var(--hair);border-radius:16px;box-shadow:0 2px 5px #14333e04;overflow:hidden}.pad{padding:20px 23px}.panel{display:grid;gap:15px;min-width:0}.nav{gap:0;padding:0 16px;justify-content:space-between;border-bottom:1px solid var(--hair)}.nav button{font-size:13.5px;border-radius:0;min-height:55px;flex:auto;padding:0 5px;border:0;border-bottom:3px solid transparent;color:var(--mid);white-space:nowrap}.nav button[aria-pressed=true]{color:var(--teal);border-color:currentColor}
+.mapline{padding:14px 18px;background:#f9fbfb;border-bottom:1px solid var(--hair);font-size:13px;color:var(--mid)}select{background:white;border:1px solid #cedcdd;border-radius:8px;padding:7px;color:var(--ink);font-weight:600;max-width:100%}
+#list{padding:9px}.entry{display:flex;width:100%;text-align:left;min-height:57px;gap:12px;padding:8px 13px;margin:1px 0;border:1px solid transparent;border-radius:10px;font-weight:600}.entry .i{color:var(--muted)}.entry .code{border-radius:6px;min-width:43px;text-align:center;padding:4px 7px;background:#f0f4f5;color:#536770}.entry[aria-pressed=true]{background:#e9f8f4;border-color:#a4dcd0;color:#00685e}.entry[aria-pressed=true] .code{color:white;background:var(--teal)}.entry[aria-pressed=true] .i{color:var(--teal)}.entry small{text-align:right;color:var(--muted);font:12px var(--mono)}.entry .mark{display:flex;justify-content:center;width:18px;flex:none}.entry .mark.ok .i{color:var(--teal)}.entry .mark.bad .i{color:var(--red)}.entry.lock{color:var(--muted)}.foot{padding:14px 20px;border-top:1px solid var(--hair);font-size:12.5px;color:var(--mid);gap:15px}.line{height:5px;border-radius:6px;background:#e5eded;overflow:hidden;flex:1}.line b{display:block;background:#009888;height:100%;width:0;transition:width .2s}
+.hero{position:relative;isolation:isolate;padding:24px 24px 22px;min-height:164px;display:flex;align-items:center;background:linear-gradient(115deg,#0e343b,#105358);color:white;overflow:hidden}.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(#72ccb74d 1px,transparent 1.25px) 0 0/15px 15px;mask-image:linear-gradient(90deg,transparent 28%,#000);z-index:-1}.hero h2{font-size:26px;margin:10px 0 8px;letter-spacing:-.6px}.hero p{color:#c5e3df;font-size:13px}.hero .code{background:#95f3dc22;color:#97f0d4;border:1px solid #96f3dd47;border-radius:6px;font:600 13px var(--mono);padding:5px 9px}.hero .mono{color:#bde1db;font-weight:500}.hero>div:first-child{width:65%}#art{position:absolute;right:1.8%;width:34%;max-width:210px;display:grid;place-items:center;z-index:-1}#art svg{width:100%;filter:drop-shadow(0 5px 4px #062a3033)}.moving #art{filter:drop-shadow(0 0 9px #57f8c580)}
+.states{padding:13px 21px;display:grid;grid-template-columns:repeat(4,1fr) 38px;gap:8px;align-items:center;background:#fbfcfc;border-bottom:1px solid var(--hair)}.states b{display:block;font-size:14px;font-weight:600;margin-top:3px}.states small{font-size:12px}.states button{padding:0;min-height:36px}
+.duration{display:flex;gap:8px;margin-top:11px}.duration button{flex:1;padding:0 6px;color:var(--mid);white-space:nowrap}.duration .picked{background:var(--mint);border-color:#4bb7a4;color:var(--teal)}.number{display:flex;gap:5px;align-items:center;border:1px solid #c7d6d8;border-radius:8px;padding:5px 11px;color:var(--mid)}.number input{width:66px;background:transparent;border:0;font:600 16px var(--mono);color:var(--ink);text-align:center;outline:none}.number:focus-within{border-color:var(--teal);box-shadow:0 0 0 2px #a2e7d9}
+.note{display:flex;align-items:flex-start;gap:9px;border-radius:9px;background:var(--soft);padding:11px 13px;font-size:13px;color:var(--mid);overflow-wrap:anywhere}.note .i{margin-top:1px}.note.warn{background:#fff6e3;color:#895308}.note.bad{background:#fff1f0;color:#ab2e36}.note.ok{background:#e9f8f4;color:#006b5d}
+#fire{min-height:46px;width:100%;font-size:15px}#fire:disabled{opacity:1;color:#64817f;background:#e0ecea;border-color:#e0ecea}#message{max-height:115px;overflow:auto}.loghead{padding:16px 20px;flex-wrap:wrap}.loghead .row{gap:8px}.loghead h2{font-size:15px}.count{font-size:12px;padding:2px 8px;color:var(--mid);background:var(--soft);border-radius:6px}.verdict{gap:8px}.verdict .small{gap:6px}.verdict .yes{background:var(--mint);border-color:#64b8a7}.verdict .no{background:#fff0ef;border-color:#ec8990}
+#logs{border-top:1px solid var(--hair);padding:10px 19px;max-height:230px;overflow:auto;font:12.5px/1.65 var(--mono);color:var(--mid)}#logs div{display:flex;gap:12px;margin:4px 0}#logs span{overflow-wrap:anywhere;white-space:pre-wrap}time{color:var(--muted)}footer{margin:19px 0;color:var(--muted);font-size:12.5px}#journal{margin-top:17px}#journal button{padding:0 9px}.readings{display:grid;grid-template-columns:1fr 1fr;gap:12px}.reading{border-radius:10px;background:#f3f8f8;padding:16px}.reading b{display:block;font-size:24px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums}#preview{width:min(320px,100%);display:block;margin:auto;border-radius:10px}a{color:var(--teal);font-weight:600}
+dialog{color:inherit;padding:0;border:0;width:min(460px,94vw);max-height:90dvh;border-radius:18px;box-shadow:0 15px 60px #142e3940}dialog::backdrop{background:#0b232b85;backdrop-filter:blur(3px)}dialog .pad{padding:24px}dialog .stack{gap:17px}dialog p{font-size:14px;color:var(--mid)}dialog label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:14px}dialog input{accent-color:var(--teal);width:18px;height:18px;margin:2px 0;flex:none}.end{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.end .stop{margin-right:auto}dialog hr{width:100%;border:0;border-top:1px solid var(--hair);margin:0}.kv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0}.kv b{text-align:right}.info{line-height:1.55}#desc{font-size:13px}.slim{gap:6px}.mHead{color:#80f0d4}.subrow{flex-wrap:wrap}#deviceBlock{scroll-margin-top:80px}
+@media(max-width:980px){.wrap{width:96%}.board{grid-template-columns: minmax(334px,.9fr) minmax(394px,1.15fr);gap:13px}.nav{padding:0 6px}.nav button{font-size:13px}.entry{gap:8px;padding:8px}.entry>.i{display:none}.mapline{padding:12px 10px}.mapline select{font-size:12px}.pad{padding:17px}.hero{padding:18px;min-height:146px}.hero h2{font-size:23px}.states{padding:12px 14px}.duration{gap:5px}.duration button{font-size:13px}.number{padding:5px 6px}.number input{width:54px}.brand span{display:none}.loghead{padding:14px}.toolbar{gap:6px}}
+@media(max-width:790px){.wrap{width:min(94%,615px)}.board{grid-template-columns:1fr;gap:14px}.heading{margin-bottom:14px}.heading h1{font-size:22px}main.wrap{padding-top:18px}.heading .row{gap:6px}.heading .small{padding:0 8px}.brand{font-size:18px}.logo{width:30px;height:30px}header .wrap{height:60px}.toolbar button{padding:0 10px;min-height:38px}#help span,.wide{display:none}.nav button{min-height:44px}.mapline{padding:9px 13px}#list{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px}.entry{min-height:44px;font-size:13px;margin:0;padding:6px;gap:6px;background:#f8fbfb}.entry small,.entry .mark:has(.next){display:none}.entry .code{min-width:34px;padding:3px 4px;font-size:12px}.entry .mark{width:auto}.foot{padding:9px 13px}.hero{min-height:130px}.panel{gap:10px}footer.between{display:grid;gap:5px}#journal{margin-top:11px}.states small{font-size:11.5px}.states b{font-size:13px}.tag{font-size:12px}.loghead{gap:9px}.board>section{min-width:0}}
+@media(max-width:520px){.wrap{width:94%}.heading{align-items:flex-start;gap:5px}.heading h1{width:100%}.heading .small{white-space:nowrap;font-size:12px}.toolbar button{font-size:12.5px;padding:0 8px;gap:5px}.toolbar #help{padding:4px}.brand{font-size:16px;gap:5px}.logo{width:27px}.heading .tag{padding:3px 7px}.nav button{font-size:12.5px}.nav .i,.duration .wide{display:none}.entry{font-size:12px;line-height:1.23}.hero h2{font-size:21px}.hero p{font-size:12px}.mapline select{max-width:71%}.duration{flex-wrap:wrap}.duration button{min-height:38px;font-size:12px}.duration .number{font-size:12px;gap:0}.duration .number input{font-size:14px;width:48px}.states{gap:4px;padding:11px;grid-template-columns:repeat(4,1fr) 30px}.states button{min-height:32px}.pad{padding:15px}.foot{font-size:12px}.loghead .small{padding:0 8px}.loghead h2{font-size:14px}.verdict{gap:6px}dialog .pad{padding:18px}dialog button{font-size:13px;padding:0 10px}.end{gap:6px}.readings{grid-template-columns:1fr}.heading .small .i{width:16px}.number input{padding:0}.card{border-radius:13px}#logs{padding:8px 10px}#logs div{gap:7px}}
+@media(max-width:370px){.brand b{display:none}.heading h1{font-size:19px}.duration .number{width:100%;justify-content:center}.entry{font-size:11.5px}.nav button{font-size:12px}.mapline{font-size:12px}}
+.benchNav{display:flex;gap:5px;background:#e4eced;padding:5px;border-radius:13px;width:fit-content;margin-bottom:20px}
+.benchNav button{color:var(--mid);background:transparent;border:none;padding:0 18px}
+.benchNav button[aria-pressed=true]{background:white;color:var(--teal);box-shadow:0 1px 4px #153b3e1a}
+#workflow .between,#workflow .row,#workflowTools,.runPorts{flex-wrap:wrap}
+.runPorts{display:flex;gap:8px}.runPorts button{font-size:13px}
+#workflow .stack{min-width:0}.runPick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.runPick button{padding:14px;display:grid;gap:3px;justify-content:start;text-align:left;font-size:16px}
+.runPick button[aria-pressed=true]{background:var(--mint);color:var(--teal);border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.runPick small{font-weight:450}.runPick b{display:flex;align-items:center;gap:6px}
+.runPick b:before{content:'';width:10px;height:10px;border:1px solid #aabfc1;border-radius:50%}
+.runPick [aria-pressed=true] b:before{background:var(--teal);border-color:var(--teal);box-shadow:inset 0 0 0 2px white}
+.runChecks{display:grid;gap:9px}.runChecks>div,.runTrack>div{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.runChecks>div{font-size:13px}.runChecks b{text-align:right;color:var(--amber)}.runChecks .pass{color:var(--teal)}
+.runTrack{display:grid;gap:9px}.runTrack>div{background:var(--soft);padding:12px;border-radius:9px;flex-wrap:wrap}.runTrack small{margin-left:auto}
+.runForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.runForm label{display:grid;gap:4px;color:var(--mid);font-size:12px}
+#workflow input{border:1px solid #ccdadc;border-radius:8px;padding:9px;min-width:0;background:white}
+.runForm input{width:100%;font-size:14px;color:var(--ink)}#workflow summary{cursor:pointer;color:var(--teal);font-weight:600}
+#workflow details[open] summary{margin-bottom:14px}.runLine{border-top:1px solid var(--hair);padding-top:14px}
+#runImage{width:100%;max-height:300px;object-fit:contain;background:#152f36;border-radius:10px}
+#runLog{max-height:170px;overflow:auto;white-space:pre-wrap;font:13px/1.75 var(--mono);overflow-wrap:anywhere;color:var(--mid)}
+#runHours:empty:before{content:"Chưa đặt giờ";color:var(--muted)}#runHours button{border-radius:24px;background:var(--soft);padding:0 12px}
+#runClock{font-variant-numeric:tabular-nums}.runPorts .linked{color:var(--teal);background:var(--mint)}
+#runState{white-space:normal}
+#runNeeds{border-radius:10px;padding:13px 15px;background:#fff5df;color:#714407;line-height:1.55}
+#runNeeds ul{margin:5px 0 0;padding-left:18px}
+#runNeeds li+li{margin-top:5px}
+#runSoak{color:var(--teal);background:var(--mint);padding:12px;border-radius:10px}
+#runSoak progress{display:block;width:100%;accent-color:var(--teal);margin:6px 0}
+#runDropGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+#runDropGrid label{display:grid;gap:5px;font-weight:600}
+#runDropGrid small{font-weight:400}
+#runDropGrid input{width:100%}
+#runDropGrid input[aria-invalid=true]{border-color:var(--amber)}
+#runDropGrid .ok{color:var(--teal)}
+#runDoseUnit{border:1px solid var(--hair);border-radius:9px;padding:8px;background:white}
+#dropPanel{background:var(--soft);padding:14px;border-radius:11px}
+#pumpSetup{scroll-margin-top:86px;border-top:3px solid var(--teal)}
+#pumpSetup summary{font-size:18px;letter-spacing:-.3px}
+#pumpSetup summary small{float:right;margin-top:4px;font-weight:500;letter-spacing:0}
+#pumpTabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#pumpTabs button{display:grid;gap:1px;padding:7px 0;min-width:0;font-size:13px}
+#pumpTabs small{font-size:11px;font-weight:500}
+#pumpTabs [aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+#pumpTabs [aria-pressed=true] small{color:white}
+#pumpTabs .saved:after{content:'✓';position:absolute;top:-7px;right:-3px;background:#146b55;border-radius:20px;color:white;padding:0 4px;border:1px solid white;font-size:10px}
+#pumpTabs .saved{position:relative}
+#pumpTable{display:grid;grid-template-columns:1.25fr repeat(4,1fr) .94fr;gap:7px;align-items:center}
+#pumpTable input{width:100%;padding:8px 5px;font:14px var(--mono);text-align:center}
+#pumpTable input:invalid{border-color:#c4563d}
+#pumpTable b{font-size:13px}
+#pumpTable small{text-align:center;font-size:12px}
+#pumpTable button{padding:0 5px;font-size:13px;min-height:36px;color:var(--teal)}
+#pumpTable .checkCount{grid-column:span 3}
+#pumpSetup .stack{gap:12px}
+#pumpRecord{font-variant-numeric:tabular-nums;background:var(--soft);padding:10px 12px;border-radius:9px;font-size:13px}
+#pumpSetup .between{gap:6px}
+#pumpGuard:empty{display:none}
+#pumpGuard{color:var(--amber)}
+#pumpOffLevel{border:1px solid #ccdadd;border-radius:7px;background:white;padding:9px;width:100%}
+@media(max-width:520px){#pumpSetup summary small{float:none;display:block}#pumpTabs{grid-template-columns:repeat(4,1fr)}#pumpTable{gap:4px;grid-template-columns:1fr 1.15fr repeat(3,1fr) .85fr}#pumpTable input{font-size:12px;padding:7px 1px}#pumpTable b,#pumpTable small,#pumpTable button{font-size:11px}}
+@media(max-width:640px){.benchNav{width:100%;gap:1px}.benchNav button{flex:1;padding:0 4px;font-size:13px}.runForm{grid-template-columns:1fr 1fr}#workflowTools button{padding:0 10px}.runPick button{padding:11px}.runChecks>div{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="wrap between">
+  <div class="brand"><svg viewBox="0 0 40 40" class="logo" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#00796e"/><g fill="none" stroke="#b3f4d6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 21Q5 20 7 12l4 4 3-5q3 7-1 9M26 21q9-1 7-9l-4 4-3-5q-3 7 1 9M13 24l-5 1-1 3m8-1-4 3m16-6 5 1 1 3m-8-1 4 3"/><path fill="white" stroke="white" d="M13 23q0-5 7-5t7 5q-1 6-7 6t-7-6Z"/></g><g fill="#00695f"><circle cx="17" cy="22" r="1.4"/><circle cx="23" cy="22" r="1.4"/></g></svg><b>CrabSense</b><span>WaterBench</span></div>
+  <div class="toolbar"><button id="help" class="clear" aria-label="Hướng dẫn" title="Hướng dẫn" data-i="help"><span>Hướng dẫn</span></button><button id="usb" class="main" data-i="usb">Kết nối USB</button><button id="stop" class="stop" disabled data-i="stop">DỪNG</button></div>
+  <div id="workflowTools" class="toolbar" hidden><span class="tag wide" id="runUsb">0/2 USB</span><button class="stop" id="runStop" disabled data-i="stop">DỪNG</button></div>
+</div></header>
+<main class="wrap">
+  <nav class="benchNav" aria-label="Chế độ kiểm tra">
+    <button type="button" data-view="devices" aria-pressed="true">Thử thiết bị</button>
+    <button type="button" data-view="manual" aria-pressed="false">Thủ công</button>
+    <button type="button" data-view="schedule" aria-pressed="false">Hẹn giờ</button>
+  </nav>
+  <section id="workflow" hidden>
+    <div class="between heading"><div class="row"><h1>Chạy quy trình</h1><span id="runState" class="tag">Chưa kết nối</span></div>
+      <div class="runPorts"><button id="runSync" hidden>Đồng bộ bằng STOP</button><button id="runMaster" data-i="usb">COM11 · EITEK</button><button id="runSlave" data-i="usb">COM8 · ESP32</button></div>
+    </div>
+    <div class="board">
+      <div class="stack">
+        <section class="card pad stack">
+          <div class="between"><label for="runDoseUnit"><b>Định lượng thuốc thử</b></label>
+           <select id="runDoseUnit"><option value="drops">Theo giọt</option><option value="ul">Theo µL</option></select>
+          </div>
+          <div id="runManual" class="stack">
+            <h2>Chọn chất cần đo</h2>
+            <div class="runPick">
+              <button data-mask="7" aria-pressed="true"><b>Cả 3 chất</b><small>Đủ 7 bơm định lượng</small></button>
+              <button data-mask="1" aria-pressed="false"><b>NO₂</b><small>CH1–2 · 5 phút</small></button>
+              <button data-mask="2" aria-pressed="false"><b>NO₃</b><small>CH3–5 · 2 phút</small></button>
+              <button data-mask="4" aria-pressed="false"><b>NH₃/NH₄</b><small>CH6–7 · 10 phút</small></button>
+            </div>
+            <small>Thời gian trên là thời gian phản ứng. Y2 luôn cấp mẫu một lần cho cả 3 ly, kể cả khi chỉ đo một chất.</small>
+          </div>
+          <div id="dropPanel" class="stack" hidden>
+            <h3>Số giọt mỗi bơm</h3>
+            <div id="runDropGrid"></div>
+            <small>Thời gian được ước tính theo số giọt đã đếm ở đầu ống. Mỗi bơm chạy một xung liên tục. Không tự đếm giọt.</small>
+          </div>
+          <button id="showPumpSetup" type="button" aria-controls="pumpSetup">Hiệu chỉnh 7 bơm tại đây</button>
+          <button id="runStart" class="main" aria-describedby="runNeeds" disabled>Bắt đầu mẻ</button>
+          <div id="runTimer" hidden class="stack">
+            <div class="between"><h2>Lịch hằng ngày</h2><span id="runArmed" class="tag">Đang tắt</span></div>
+            <p>Đo cả 3 chất · NO₂, NO₃ và NH₃/NH₄</p>
+            <div class="row"><input type="time" id="runTime" aria-label="Giờ chạy hằng ngày" step="60"><button id="runAdd">+ Thêm giờ</button></div>
+            <div id="runHours" class="row"></div>
+            <div class="between"><small>Giờ Việt Nam · UTC+7</small><b id="runClock"></b></div>
+            <div class="note" id="runNext"></div>
+            <small>Giờ được lưu trên máy. Giữ tab này ở phía trước và máy tính thức. Lịch tắt khi tải lại trang, mất USB hoặc nhấn DỪNG. Sau mỗi mẻ cần kết thúc, rửa ly và nạp lại thông số. Lượt thiếu điều kiện sẽ bị bỏ qua.</small>
+            <button id="runEnable" class="main" aria-describedby="runNeeds" disabled>Bật hẹn giờ</button>
+          </div>
+          <div id="runNeeds" role="status" hidden><b id="runNeedsTitle"></b><ul id="runNeedsList"></ul></div>
+          <div class="note" id="runInfo" role="status">Kết nối hai bo USB test. Không cần Backend hoặc Kiosk.</div>
+        </section>
+        <details class="card pad" id="runSettings">
+          <summary>Thông số đã hiệu chỉnh</summary>
+          <div class="stack">
+            <small>Nhập thời gian đã đo (ms). Rửa cần Y3–Y7. Đo cần Y2, Y7, van xả và liều của từng CH đã chọn. Nạp thông số chỉ ghi vào RAM của EITEK.</small>
+            <small id="ulHelp">CH1–CH7 dùng µL, không nhập số giọt. Ví dụ 5 µL = 0,005 mL.</small>
+            <div class="runForm" id="runInputs"></div>
+            <button id="runLoad" disabled>Nạp thông số đo</button>
+            <button id="runLoadClean" disabled>Nạp thông số rửa 3 ly</button>
+            <small>Thông số bơm đã lưu trên COM8 được đọc lại ngay tại trang này.</small>
+          </div>
+        </details>
+      </div>
+      <div class="stack">
+        <details class="card pad" id="pumpSetup">
+          <summary>Hiệu chỉnh 7 bơm nhu động <small id="pumpCount">Chờ COM8</small></summary>
+          <div class="stack">
+            <div id="pumpTabs" role="group" aria-label="Chọn bơm hiệu chỉnh"></div>
+            <div class="between">
+              <h3 id="pumpTitle"></h3>
+              <button class="small" id="pumpRead" disabled>Đọc 7 kênh</button>
+            </div>
+            <div id="pumpRecord"></div>
+            <small id="pumpHow"></small>
+            <div id="pumpTable"></div>
+            <small>Dùng nước sạch. Mỗi nút Thử yêu cầu xác nhận một xung qua COM11. Đếm hoặc đo 3 lần ở mỗi mốc và kiểm tra độc lập 1 lần ở giữa. Giới hạn sai số 5%.</small>
+            <div class="note" id="pumpResult" role="status"></div>
+            <div class="between"><button class="small" id="pumpClear">Xóa ô nhập</button>
+              <button class="main" id="pumpSave" disabled>Ghi vào COM8</button></div>
+            <small id="pumpGuard"></small>
+            <div id="pumpNotice" role="status" hidden></div>
+          </div>
+        </details>
+        <section class="card pad stack">
+          <div class="between"><h2>Trạng thái trạm</h2><small id="runLast">USB trực tiếp</small></div>
+          <div class="runChecks" id="runChecks"></div>
+          <div class="runLine stack">
+            <div class="between"><h3>Tiến trình từng ly</h3><span class="muted" id="runCycle"></span></div>
+            <div id="runTrack" class="runTrack"></div>
+            <div id="runSoak" hidden>
+              <b id="runSoakLabel"></b>
+              <progress id="runSoakBar" max="60" value="0" aria-label="Thời gian ngâm ước tính"></progress>
+              <small>Bơm và van nghỉ trong lúc ngâm. EITEK tự chuyển sang lượt rửa thứ hai. Đồng hồ ước tính từ lúc trang nhận trạng thái ngâm.</small>
+            </div>
+            <div id="runPrompt" class="note" aria-live="polite"></div>
+            <img id="runImage" alt="Ảnh ly vừa chụp qua COM8" hidden>
+            <button class="main" id="runConfirm" hidden disabled>Xác nhận bước này</button>
+            <div class="row"><button id="runClean" disabled>Rửa cả 3 ly</button><button id="runReset" hidden>Kết thúc</button></div>
+          </div>
+        </section>
+        <details open class="card pad"><summary>Nhật ký quy trình</summary><div id="runLog">Chưa gửi lệnh.</div></details>
+      </div>
+    </div>
+    <footer>Hai bo ở chế độ USB test · Luôn giám sát thiết bị. Kiểm tra ly, trộn và xác nhận ảnh bằng tay. DỪNG qua USB không thay thế ngắt nguồn tải.</footer>
+  </section>
+  <div id="deviceView">
+  <div class="between heading">
+    <div class="row"><h1>Kiểm tra thiết bị</h1><span class="tag" id="connection" role="status"></span></div>
+    <div class="row"><button id="demo" class="small" data-i="monitor">Mô phỏng</button><button class="small wide" id="goLog" data-i="log">Nhật ký</button></div>
+  </div>
+  <div class="board">
+    <section class="card" aria-label="Thiết bị trên mạch">
+      <nav id="tabs" class="nav" aria-label="Nhóm thiết bị"></nav>
+      <div class="between mapline" id="mapline"><span>Cấp chung 3 ly</span><b>Y2 nước mẫu · Y6 nước cất</b></div>
+      <div id="list"></div>
+      <div class="foot row"><span id="summary"></span><div class="line"><b id="progress"></b></div><span id="fails"></span></div>
+    </section>
+    <section class="panel" id="deviceBlock" aria-label="Kiểm tra kênh đã chọn">
+      <div class="card">
+        <div id="hero" class="hero"><div><div class="row"><span class="code" id="code"></span><span class="mono" id="pin"></span></div><h2 id="title"></h2><p id="model"></p></div><div id="art" aria-hidden="true"></div></div>
+        <div class="states"><div><small>Liên kết</small><b id="link">—</b></div><div><small>ARM</small><b id="arm">—</b></div><div><small>Rơ-le</small><b id="local">—</b></div><div><small>Định lượng</small><b id="remote">—</b></div><button id="refresh" aria-label="Đọc trạng thái" title="Đọc trạng thái" data-i="refresh"></button></div>
+        <div class="pad stack">
+          <div id="pulse">
+            <div class="between"><h3>Thời gian chạy</h3><small>250 – 10.000 ms</small></div>
+            <div class="duration" id="duration"><button data-ms="250">0,25 s</button><button data-ms="500">0,5 s</button><button data-ms="1000">1 s</button><button data-ms="2000">2 s</button><label class="number"><input id="ms" aria-label="Thời gian xung tính bằng mili giây" value="250" maxlength="5" inputmode="numeric" autocomplete="off"> ms</label></div>
+          </div>
+          <div id="readings" class="readings" hidden></div>
+          <div id="photo" class="stack" hidden><img id="preview" alt="Ảnh JPEG vừa nhận từ camera"><a id="download" download="waterbench.jpg">Lưu ảnh JPEG</a></div>
+          <div id="desc" class="muted" hidden></div>
+          <div class="note" id="hint"></div>
+          <button class="main" id="fire" disabled></button>
+          <div class="note" role="status" id="message" hidden></div>
+        </div>
+      </div>
+      <div class="card loghead between"><div><h3>Kết quả quan sát</h3><small id="review">Chưa đánh giá</small></div><div class="row verdict"><button class="small ok" id="yes" data-i="check">Đạt</button><button class="small bad" id="no" data-i="x">Lỗi</button><button class="small clear" id="undo" data-i="undo" aria-label="Bỏ đánh giá" title="Bỏ đánh giá" disabled></button></div></div>
+    </section>
+  </div>
+  <section id="journal" class="card">
+    <div class="between loghead"><div class="row"><h2>Nhật ký kiểm tra</h2><span class="count" id="count">0</span></div><div class="row"><small class="wide" id="last">USB Serial · 115200 baud</small><button id="export" class="small" data-i="save" disabled>Xuất CSV</button></div></div>
+    <div id="logs" tabindex="0" aria-label="Phản hồi thiết bị"></div>
+  </section>
+  <footer class="between"><span>Chỉ thử một kênh mỗi lần. DỪNG qua USB không thay thế ngắt nguồn tải trực tiếp.</span><span>Nhật ký chỉ giữ trong phiên này.</span></footer>
+  </div>
+</main>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01"/>',
+  usb:'<path d="m7 8 9 9m-6-6 3-3m1 7 4-4V6M9 17l3-3M5 5l3 1-2 2z"/><circle cx="7" cy="19" r="2"/><circle cx="14" cy="7" r="1.5"/><rect x="16" y="3" width="4" height="4"/><path d="M16 17l4 4"/>',
+  stop:'<rect x="5" y="5" width="14" height="14" rx="2" stroke="none" fill="currentColor"/>',
+  monitor:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="m9 8 5 3-5 3zM9 21h6m-3 0v-3"/>',
+  log:'<path d="M9 6H5v15h14V6h-4M9 11h6m-6 5h4"/><rect x="9" y="3" width="6" height="5" rx="1"/>',
+  relay:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 14h5l6-4m2 4h5m-4 0h-1"/>',
+  dose:'<path d="M12 3c0 0-7 8-7 12a7 7 0 0 0 14 0c0-4-7-12-7-12ZM8 15a4 4 0 0 0 4 4"/>',
+  pump:'<circle cx="11" cy="12" r="7"/><path d="M11 5h10v4h-3M4 12H2m4 6-2 3h14l-2-3M9 9l5 3-5 3z"/>',
+  valve:'<path d="m3 8 18 11V8L3 19zm9 5V5m-4 0h8"/>',
+  lamp:'<path d="M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8zM10 21h4"/>',
+  sensor:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',
+  cam:'<rect x="2" y="6" width="20" height="15" rx="3"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>',
+  play:'<path d="M6 4v16l13-8z" fill="currentColor" stroke="none"/>',
+  refresh:'<path d="M20 9a8.5 8.5 0 1 0 0 6m0-11v5h-5"/>',
+  next:'<path d="m9 6 6 6-6 6"/>',check:'<path d="m4 12 5 5 11-11"/>',x:'<path d="m6 6 12 12M6 18 18 6"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/>',
+  undo:'<path d="M3 4v6h6m-6 0a9 9 0 1 1 2 8"/>',
+  save:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
+  alert:'<path d="M10 5Q12 1 14 5L22 18Q23 21 19 21H5Q1 21 2 18ZM12 10v4m0 3h.01"/>'
+};
+const icon=k=>'<svg aria-hidden="true" class="i '+k+'" viewBox="0 0 24 24">'+icons[k]+'</svg>';
+document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)));
+function illustration(k){
+  const rect=(x,y,w,h,r=3,f='#19565b')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'"/>';
+  const ring=(x,y,r,f='#155156')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"/>';
+  const path=d=>'<path d="'+d+'"/>';
+  const marks=(n,x,y,h,gap)=>Array.from({length:n},(_,i)=>path('M'+(x+i*gap)+' '+y+'v'+h)).join('');
+  const fill='#39a895',edge='#83eacd';
+  const body={
+    pump:rect(45,111,142,9)+rect(62,96,18,15)+rect(152,94,18,17)+rect(97,51,86,49,11)+rect(174,56,16,39,5)+rect(125,37,35,13)+marks(7,114,59,33,8)+rect(48,25,22,28)+rect(43,20,32,7,2,fill)+rect(25,68,39,17)+rect(20,62,9,29,1,fill)+ring(76,77,35)+ring(76,77,27,'#23696b')+ring(76,77,8,edge)+path('M76 69q3-15 18-9M83 81q10 10 14-6M69 81q-7 14 9 16M69 74q-15 1-10 14')+ring(135,43,1.8)+ring(151,43,1.8),
+    valve:rect(36,79,150,29)+rect(29,74,13,39,2,fill)+rect(180,74,13,39,2,fill)+rect(94,60,33,24)+rect(81,21,59,44,5)+rect(86,16,49,9)+rect(140,28,19,21)+path('M159 34h27q11 0 11-12M159 42h29q16 0 16-19')+marks(5,94,33,23,8)+ring(110,93,26)+ring(110,93,17,fill)+path('m102 85 16 16V85l-16 16z'),
+    dose:rect(79,18,98,98,15)+rect(68,25,100,98,14)+ring(117,73,42)+ring(117,73,33,'#1f6869')+path('M22 125V89q0-13 12-13h40m86 0h26q14 0 14 14v34M29 125V93q0-10 9-10h38m83 0h26q8 0 8 12v29')+ring(117,73,8,edge)+ring(117,52,8,fill)+ring(99,83,8,fill)+ring(135,83,8,fill)+ring(80,38,2)+ring(155,111,2),
+    lamp:path('M77 86 58 109h105l-20-23zM91 86V63q0-15 12-15h17q12 0 12 15v23M80 30l7 9m23-20v13m29-2-6 10M53 51l14 6m100-6-14 6')+rect(51,108,119,10)+rect(96,60,30,24,6,fill)+path('M103 48V36h14v12'),
+    sensor:path('M65 45V33q0-17 23-17h50q20 0 20 17v34q0 12 14 12h15')+rect(50,36,30,27,5)+rect(54,63,22,44)+rect(56,107,18,16,3,fill)+rect(46,48,38,9)+rect(128,61,68,53,4)+rect(136,69,52,24,2,fill)+path('M142 81h8l5-8 7 16 6-8h14')+ring(144,103,3)+ring(157,103,3),
+    cam:rect(93,89,35,28)+rect(67,113,87,9)+rect(37,29,145,66,19)+ring(109,62,41)+ring(109,62,32,'#256768')+ring(109,62,22)+ring(109,62,13,'#103d48')+ring(100,53,4,edge)+marks(3,49,54,16,6)+ring(163,62,4,fill),
+    lock:rect(73,57,75,60,8)+path('M85 57V43a25 25 0 0 1 50 0v14m-25 22v17')+ring(110,79,5,fill)
+  };
+  return '<svg viewBox="0 0 220 145" fill="none" stroke="#9be9d7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="111" cy="126" rx="80" ry="5" stroke="none" fill="#092f35" opacity=".45"/>'+body[k]+'</svg>';
+}
+
+const groups={relay:'Rơ-le',dose:'Định lượng',sensor:'Cảm biến',cam:'Camera'};
+const boards={relay:'EITEK WERS3-8IO-4AI',dose:'ESP32-S3 · Qua EITEK',sensor:'ESP32-S3 · Cảm biến',cam:'ESP32-S3 · USB UVC'};
+const relays=[null,'Bơm nước mẫu','Van xả NO₂','Van xả NO₃','Van xả NH₃','Bơm nước cất','Xả tổng','Đèn chiếu sáng'];
+const wiringName='3 ly · Y2 nước mẫu · Y6 nước cất';
+function devices(){
+  const output=(group,n,pin,name,art)=>({group,n,pin,name:name||(group==='relay'?'Bỏ trống':'Dự phòng'),code:(group==='relay'?'Y':'CH')+n,art:name?art:'lock',locked:!name,output:true});
+  const inputs=[['pH','Cảm biến pH',1],['TDS','Cảm biến TDS',2],['RTD','Nhiệt độ PT100',10],['UVC','Camera USB','19/20']];
+  return [
+    ...[20,19,21,42,41,40,39,38].map((pin,i)=>{
+      const name=relays[i];
+      return output('relay',i+1,pin,name,i===7?'lamp':name?.startsWith('Bơm')?'pump':'valve');
+    }),
+    ...[4,5,6,7,15,16,17,18].map((pin,i)=>{
+      const name=['NO₂ · Bơm 1','NO₂ · Bơm 2','NO₃ · Bơm 1','NO₃ · Bơm 2','NO₃ · Bơm 3','NH₃ · Bơm 1','NH₃ · Bơm 2',null][i];
+      return output('dose',i+1,pin,name,'dose');
+    }),
+    ...inputs.map(([code,name,pin],i)=>({group:i===3?'cam':'sensor',code,name,pin,art:i===3?'cam':'sensor'}))
+  ];
+}
+const all=devices();
+let selected=all.find(d=>d.code==='Y2'),portSession=null,opening=false;
+const results=new Map(),events=[];
+const now=()=>performance.now();
+const clock=()=>new Date().toLocaleTimeString('vi-VN',{hour12:false});
+const sim=()=>!!portSession?.sim;
+const key=d=>(sim()?'demo':'usb')+'-'+d.code;
+const connected=()=>portSession&&!portSession.closing;
+const current=s=>!!s&&s===portSession&&!s.closing;
+const fresh=s=>s?.status && now()-s.received<4500?s.status:null;
+const running=s=>!!s&&(s.busy||s.req||s.stopping||now()<s.until);
+const duration=()=>/^[1-9]\d{2,4}$/.test($('ms').value)&&+$('ms').value>=250&&+$('ms').value<=10000?+$('ms').value:0;
+function note(id,text='',type=''){
+  const e=$(id);e.hidden=!text;
+  e.className='note '+type;
+  e.innerHTML=icon(type==='ok'?'check':type?'alert':'info');
+  const label=document.createElement('span');label.textContent=text;e.append(label);
+}
+function log(text,type='',d=selected){
+  const date=new Date();
+  events.unshift([date.toISOString(),sim()?'Mô phỏng':'USB',wiringName,d.code,d.name,text]);
+  if(events.length>1500)events.pop();
+  const logs=$('logs');
+  if(!events[1])logs.replaceChildren();
+  const row=document.createElement('div'),time=document.createElement('time'),span=document.createElement('span');
+  time.textContent=clock();span.className=type;span.textContent=(sim()?'[Mô phỏng] ':'')+text;
+  row.append(time,span);logs.prepend(row);
+  if(logs.childElementCount>120)logs.lastChild.remove();
+  $('count').textContent=events.length;$('export').disabled=false;
+}
+function alertUser(text,type='',d=selected){note('message',text,type);log(text,type,d)}
+function choose(d,scroll=false){
+  if(running(portSession))return;
+  selected=d;
+  if(!portSession?.uncertain)note('message');
+  draw();
+  if(scroll&&innerWidth<=790)$('deviceBlock').scrollIntoView({block:'start'});
+}
+function list(){
+  $('tabs').innerHTML=Object.entries(groups).map(([k,name])=>'<button data-tab="'+k+'" aria-pressed="'+(k===selected.group)+'">'+icon(k)+name+'</button>').join('');
+  $('mapline').hidden=selected.group!=='relay';
+  $('list').innerHTML=all.filter(d=>d.group===selected.group).map(d=>{
+    const mark=results.get(key(d));
+    return '<button class="entry '+(d.locked?'lock':'')+'" data-id="'+d.code+'" aria-pressed="'+(d===selected)+'"><span class="code">'+d.code+'</span>'+icon(d.art)+'<span class="grow">'+d.name+'</span><small>GPIO '+d.pin+'</small><span class="mark '+(mark||'')+'">'+icon(d.locked?'lock':mark==='ok'?'check':mark?'x':'next')+'</span></button>';
+  }).join('');
+  const available=all.filter(d=>!d.locked),done=available.filter(d=>results.has(key(d)));
+  $('summary').textContent=done.length+'/'+available.length+' đã đánh giá';
+  $('fails').textContent=done.filter(d=>results.get(key(d))==='bad').length+' lỗi';
+  $('progress').style.width=100*done.length/available.length+'%';
+  const result=results.get(key(selected));
+  $('review').textContent=selected.locked?'Kênh đã khóa':(sim()?'Mô phỏng · ':'')+(result==='ok'?'Đạt':result?'Lỗi':'Chưa đánh giá');
+  $('yes').classList.toggle('yes',result==='ok');$('no').classList.toggle('no',result==='bad');
+}
+function draw(){
+  const d=selected;
+  list();
+  $('code').textContent=d.code;$('title').textContent=d.name;$('art').innerHTML=illustration(d.art);
+  $('pin').textContent='GPIO '+d.pin+(d.group==='relay'?' · COM'+(d.n<5?1:d.n<8?2:3):d.code==='RTD'?' · CS':'');
+  $('model').textContent=boards[d.group];
+  $('pulse').hidden=!d.output||d.locked;
+  $('readings').hidden=d.group!=='sensor';
+  $('photo').hidden=d.group!=='cam'||!portSession?.image;
+  const desc=d.code==='Y1'?'Y1 từng đóng thoáng qua khi khởi động. Để trống đầu ra này, không đấu tải.':d.locked?'Kênh này không được gán cho tải.':
+    d.group==='cam'?'Cắm camera UVC vào USB OTG của ESP32-S3. Trên máy tính, chọn USB-UART của bo phụ (CH343 · COM8). Chỉ chụp khi trạm nghỉ, không chạy mẻ. Ảnh thử qua UART chỉ hiển thị ở đây.':
+    d.group==='sensor'?'Đọc qua EITEK production hoặc trực tiếp từ esp32-slave-sensor-check. Dấu — cho biết chưa có số đo hợp lệ.':
+    d.code==='Y2'?'Bơm nước mẫu trực tiếp vào cả 3 ly cùng lúc. Kiểm tra dung tích trống ở từng ly.':
+    d.code==='Y6'?'Mục tiêu rửa 10 mL/ly mỗi lượt. Nút thử chỉ chạy Y6 theo thời gian nhập. Không chạy khi còn mẫu đang phản ứng.':'';
+  $('desc').textContent=desc;$('desc').hidden=!desc;
+  paint();
+}
+function setValue(id,text,style=''){
+  const el=$(id);if(el.textContent!==text)el.textContent=text;if(el.className!==style)el.className=style;
+}
+function displaySensors(s,v){
+  const code=selected.code;
+  const raw=s?.raw&&now()-s.raw.at<3500?s.raw:{};
+  const rtd=s?.rtd&&now()-s.rtd.at<3500?s.rtd:{};
+  const on=v?.link==='1'&&v.local==='0'&&v.slave_ch==='0';
+  const voltage=on?(code==='pH'?v.slave_gpio1_v:v.slave_gpio2_v):code==='pH'?raw.ph:raw.tds;
+  const val=on?(code==='pH'?v.ph:v.tds_ppm):undefined;
+  const t=on?v.temp_c:rtd.error?undefined:rtd.temp??v?.temp;
+  const number=(n,unit,low,high)=>{
+    const x=Number(n);return Number.isFinite(x)&&x>=low&&x<=high?x.toLocaleString('vi-VN',{maximumFractionDigits:4})+unit:'—';
+  };
+  const rows=code==='RTD'?[['Nhiệt độ',number(t,' °C',-200,850)],['Trạng thái PT100',rtd.error?'Lỗi '+rtd.error:Number.isFinite(Number(t))?'Có số đọc':'Chưa rõ']]:
+    [['Điện áp chân ADC',number(voltage,' V',0,3.3)],['Giá trị từ firmware',number(val,code==='pH'?' pH':' ppm',0,code==='pH'?14:1000)]];
+  const html=rows.map(([name,x])=>'<div class="reading"><small>'+name+'</small><b>'+x+'</b></div>').join('');
+  if($('readings').innerHTML!==html)$('readings').innerHTML=html;
+}
+function activeRelays(v){
+ const mask=Number(v?.relay_mask);
+ if(mask===60)return 'Y3–Y6';
+ if(mask===28)return 'Y3–Y5';
+ if(mask>0&&mask<=255)return Array.from({length:8},(_,i)=>mask&(1<<i)?'Y'+(i+1):'').filter(Boolean).join(', ');
+ if(v?.clean_step==='settle')return 'Đang ngâm';
+ return v?.local==='0'?'Nghỉ':v?.local?'Y'+v.local:'—';
+}
+function interlock(v){
+  if(!v||v.role!=='master')return 'Chỉ EITEK production hỗ trợ thử xung cho cả hai bo.';
+  if(v.link!=='1')return 'Mất liên kết ESP-NOW với bo phụ. Không thể chạy xung.';
+  if(v.storage_ok!=='1')return 'Bộ nhớ trạng thái của EITEK chưa sẵn sàng.';
+  if(v.clean_step==='settle')return 'Đang ngâm 60 giây giữa hai lượt rửa. Lượt hai tự mở Y3–Y5 cùng Y6.';
+ if(v.clean_step&&!['idle','complete'].includes(v.clean_step))return 'Bộ rửa đang giữ quyền điều khiển. Xem trạng thái rửa trước khi thử xung.';
+ if(v.relay_mask!==undefined&&v.relay_mask!=='0')return 'Đầu ra đang hoạt động. Chờ thiết bị dừng trước khi thử.';
+ if(v.local!=='0'||v.slave_ch!=='0')return 'Bo đang báo có kênh hoạt động. Không thể thử thêm.';
+  if(v.armed!=='0'||v.slave_state==='1')return 'Bo còn ARM. Đợi hết hạn (tối đa 30 giây) hoặc bấm DỪNG khi phù hợp.';
+  if(v.slave_state!=='0')return 'Bo phụ đang bận hoặc báo lỗi. Kiểm tra thiết bị.';
+  return '';
+}
+function cameraBlock(v){
+  if(v?.role==='cam')return v.connected==='1'&&v.started==='1'&&v.pending==='0'&&v.ready==='0'?'':'Camera chưa kết nối hoặc đang bận.';
+  if(v?.role==='slave'){
+    if(!v.uartCamera)return 'Đã nhận ESP32-S3. Firmware chưa báo hỗ trợ camera qua UART. Đọc lại trạng thái hoặc kiểm tra bản slave-production trên COM8.';
+    if(v.uartCamera.estop)return 'Bo phụ đang khóa dừng khẩn cấp. Không chụp ảnh.';
+    if(v.uartCamera.state===4)return 'Camera báo lỗi USB. Kiểm tra camera và nguồn khi tải đã cách ly.';
+    if(v.armed!=='0'||v.ch!=='0'||v.uartCamera.state!==0)return 'ESP32 đang ARM, đang chạy kênh hoặc camera đang bận.';
+    return '';
+  }
+  if(v?.role==='slaveCam')return v.armed==='0'&&v.ch==='0'&&v.camera_state==='0'?'':'Bo phụ đang ARM, camera bận hoặc bị lỗi.';
+  return 'Hãy chọn USB-UART ESP32-S3 (CH343 · COM8) để chụp ảnh. COM11 là cổng EITEK.';
+}
+function paint(){
+  const d=selected,s=portSession,open=!!connected(),busy=!!running(s),v=open?fresh(s):null;
+  const role=({master:'EITEK',legacy:'EITEK · Chỉ đọc',slave:'ESP32 · Production',slaveCam:'ESP32',cam:'Camera USB',gpio:'GPIO bench · Chỉ đọc'})[s?.role]||'USB';
+  const label=opening?'Đang kết nối':sim()?'Đang mô phỏng':open?role+(v?' · Đã kết nối':' · Chờ dữ liệu'):'Chưa kết nối';
+  if($('connection').textContent!==label){
+    $('connection').className='tag '+(sim()?'sim':v?'ok':'');
+    $('connection').innerHTML='<span class="dot"></span>'+label;
+  }
+  const usb=open&&!sim()?'Ngắt USB':'Kết nối USB';
+  if($('usb').textContent!==usb)$('usb').innerHTML=icon('usb')+usb;
+  $('usb').disabled=opening||sim()||busy||!!s?.closing;
+  $('demo').disabled=opening||(!sim()&&!!s);
+  const demoLabel=sim()?'Thoát mô phỏng':'Mô phỏng';
+  if($('demo').textContent!==demoLabel)$('demo').innerHTML=icon('monitor')+demoLabel;
+  $('demo').classList.toggle('demoOn',sim());
+  $('stop').disabled=!open||s.stopping||(!sim()&&s.role!=='master'&&!s.sent);
+  $('refresh').disabled=!open||busy;
+  $('hero').classList.toggle('moving',!!s&&s.until>now());
+  document.querySelectorAll('[data-tab],[data-id],[data-ms],#ms').forEach(b=>{b.disabled=busy});
+  document.querySelectorAll('[data-ms]').forEach(b=>b.classList.toggle('picked',+b.dataset.ms===duration()));
+  $('yes').disabled=$('no').disabled=d.locked||busy||!open;
+  $('undo').disabled=!results.has(key(d))||busy;
+  setValue('link',v?.link==='1'?'Có':v?.link==='0'?'Mất':'—',v?.link==='1'?'ok':v?.link==='0'?'bad':'');
+  setValue('arm',v?.armed==='1'||v?.slave_state==='1'||v?.slave_state==='2'?'Bật':v?.armed==='0'?'Tắt':'—');
+  setValue('local',activeRelays(v));
+  const ch=v?.link==='1'?v.slave_ch:v?.ch;
+  setValue('remote',ch==='0'?'Nghỉ':ch?'CH'+ch:'—');
+  if(d.group==='sensor')displaySensors(s,v);
+  let reason=d.locked?'Kênh đã khóa, không gửi xung.':!open?'Kết nối USB để thử thiết bị hoặc chọn Mô phỏng để dùng thử giao diện.':
+    s.stopping?'Đang gửi lệnh dừng…':s.busy||s.req?'Đang chờ phản hồi từ bo…':s.until>now()?'Đang theo dõi xung. Có thể bấm DỪNG.':
+    s.uncertain?'Chưa xác nhận trạng thái. Kiểm tra tải và đọc lại trạng thái trước khi thử tiếp.':
+    d.group==='sensor'?'':!v?'Cần dữ liệu mới. Bấm nút ↻ để đọc trạng thái bo.':
+    d.group==='cam'?(s.sim?'':cameraBlock(v)):!duration()?'Nhập số nguyên từ 250 đến 10.000 ms.':interlock(v);
+  const hint=reason||(sim()?'Dữ liệu giả lập. Không gửi lệnh tới cổng USB.':d.output?'Kiểm tra dây và tải trước khi chạy. Mỗi lần xác nhận chỉ gửi một xung.':d.group==='cam'?'ESP32 sẵn sàng nhận lệnh chụp. Camera UVC được kiểm tra khi chụp.':'Chỉ hiển thị dữ liệu mới. Điện áp ADC chưa phải giá trị đã hiệu chuẩn.');
+  if($('hint').textContent!==hint)note('hint',hint,open&&reason&&!busy?'warn':sim()?'warn':'');
+  const fire=d.locked?'Kênh đã khóa':d.output?(sim()?'Mô phỏng ':'Thử ')+d.code+' một lần':d.group==='cam'?'Chụp một ảnh':'Đọc '+d.name.toLowerCase();
+  $('fire').disabled=!!reason;
+  if($('fire').textContent!==fire)$('fire').innerHTML=icon(d.locked?'lock':d.output?'play':d.group==='cam'?'cam':'refresh')+fire;
+}
+
+// Each port has its own reader, writer, request and cancellation counter.
+// Nothing from a previous connection or from the simulator can enable a real output.
+function sessionFor(port){
+  return {port,sim:!port,epoch:0,role:null,status:null,received:0,req:null,busy:false,
+    closing:false,stopping:false,until:0,sent:false,uncertain:false,next:0,image:null};
+}
+function parseStatus(line){
+  if(!line||line.length>1200||!/^[\x20-\x7e]+$/.test(line))return null;
+  let role='',tokens=line;
+  if(line.startsWith('link='))role='master';
+  else if(line.startsWith('CAM STATUS ')){role='cam';tokens=line.slice(11)}
+  else if(line.startsWith('armed='))role='slave';
+  else if(line.startsWith('GPIO BENCH role=')){role='gpio';tokens=line.slice(11)}
+  else return null;
+  const values=Object.create(null);
+  for(const part of tokens.split(/\s+/)){
+    const token=/^([a-z0-9_]+)=([\w+.-]+)$/.exec(part);
+    if(!token||token[1] in values)return null;
+    values[token[1]]=token[2];
+  }
+  const valid=(keys,re)=>keys.every(k=>Object.hasOwn(values,k)&&re.test(values[k]));
+  if(role==='master'){
+    if(!valid(['armed','link','storage_ok','all_calibrated'],/^[01]$/)||!valid(['local'],/^[0-8]$/)
+      ||!valid(['slave_state'],/^[0-4]$/)||!valid(['slave_ch','dirty_mask'],/^[0-7]$/)
+      ||!valid(['cal_mask'],/^0x[0-7][0-9a-f]$/i)||!('temp_c' in values))return null;
+    if(!valid(['slave_gpio1_v','slave_gpio2_v'],/^(?:-?nan|[0-9]+\.[0-9]+)$/i)){
+      if(!('ads1_pin_v' in values&&'ads2_pin_v' in values))return null;
+      role='legacy';
+    }
+  }else if(role==='cam'){
+    if(!valid(['started','connected','pending','ready'],/^[01]$/))return null;
+  }else if(role==='slave'){
+    if(!valid(['armed'],/^[01]$/)||!valid(['ch'],/^[0-7]$/))return null;
+    if(valid(['camera_state'],/^[0-4]$/)&&valid(['temp_raw'],/^\d+$/)){
+      role='slaveCam';
+      const raw=Number(values.temp_raw);
+      if(raw!==32768&&raw<=65535)values.temp=(raw>32767?raw-65536:raw)/100;
+    }
+  }
+  return {...values,role};
+}
+function acceptStatus(s,v){
+  if(s.role&&s.role!==v.role){
+    s.status=null;s.uncertain=true;
+    throw Error('Định dạng phản hồi đã đổi. Ngắt USB và kiểm tra lại cổng.');
+  }
+  s.role=v.role;s.status=v;s.received=now();s.next=now()+1600;
+  if(!interlock(v)&&s.until<=now()&&!s.busy&&!s.stopping)s.uncertain=false;
+  $('last').textContent='Lần đọc gần nhất · '+clock();
+}
+function finish(s,error,value){
+  const q=s.req;if(!q)return;
+  s.req=null;clearTimeout(q.timer);
+  if(error)q.reject(Error(error));else q.resolve(value);
+}
+function checkSession(s,epoch){
+  if(!current(s)||s.epoch!==epoch)throw Error('Yêu cầu đã bị hủy.');
+}
+const commandPattern=/^(?:status|stop|outpulse [2-8] \d{3,5}|calpulse [1-7] \d{3,5}|capture [1-9]\d{0,9})$/;
+function request(s,cmd,kind,epoch,expected='',quiet=false){
+  checkSession(s,epoch);
+  if(s.req||!commandPattern.test(cmd))throw Error('Lệnh không hợp lệ hoặc cổng đang bận.');
+  if(kind==='pulse'){
+    if(!selected.output||selected.locked||!duration()||cmd!==pulseCommand(selected,duration())||s.uncertain
+      ||s.until>now()||interlock(fresh(s))||document.hidden)throw Error('Trạng thái đã thay đổi. Không gửi xung.');
+    s.sent=true;s.until=now()+duration()+500;s.status=null;
+  }
+  if(kind==='camera'&&!s.sim&&cameraBlock(fresh(s)))throw Error('Chưa thể chụp ảnh.');
+  if(!quiet)log('→ '+cmd);
+  return new Promise((resolve,reject)=>{
+    const q={resolve,reject,cmd,kind,expected,quiet,id:cmd.split(' ')[1],epoch};
+    s.req=q;
+    q.timer=setTimeout(()=>{
+      if(s.req===q)finish(s,'Hết thời gian chờ phản hồi. Không tự gửi lại lệnh.');
+    },kind==='camera'?38000:2400);
+    if(s.sim){
+      setTimeout(()=>{if(current(s)&&s.req===q)simulate(s,q)},kind==='status'?90:50);
+      return;
+    }
+    try{
+      s.writer.write(new TextEncoder().encode(cmd+'\n')).catch(()=>{
+        if(s.req===q)finish(s,'Gửi qua USB thất bại.');
+      });
+    }catch{finish(s,'Không thể ghi vào cổng USB.')}
+  });
+}
+function processLine(s,line){
+  if(!current(s)||!line)return;
+  // Only trust the capability reported for this particular status transaction.
+  if(s.req?.kind==='status'&&line.startsWith('CAM UART ')){
+    const m=/^CAM UART state=([0-4]) estop=([01])$/.exec(line);
+    if(!m||s.req.uartCamera){s.status=null;finish(s,'Trạng thái camera UART không hợp lệ.');return}
+    s.req.uartCamera={state:+m[1],estop:m[2]==='1'};
+    return;
+  }
+  const q=s.req,v=parseStatus(line);
+  if(v){
+    if(v.role==='slave')v.uartCamera=q?.kind==='status'?q.uartCamera:null;
+    try{acceptStatus(s,v)}catch(e){if(q)finish(s,e.message);else note('message',e.message,'bad');return}
+    if(q?.kind==='status'){
+      if(!q.quiet)log('← '+line);
+      finish(s,null,v);
+    }
+    paint();return;
+  }
+  if(line.startsWith('SENSOR RAW ')){
+    const parts=/^SENSOR RAW ph_pin_v=(\S+) tds_pin_v=(\S+)$/.exec(line);
+    if(parts)s.raw={at:now(),ph:parts[1],tds:parts[2]};
+    paint();return;
+  }
+  if(line.startsWith('RTD RAW')){
+    const parts=/TEMP_DIAGNOSTIC=(-?[\d.]+) FAULT=0x([\da-f]{2})$/i.exec(line);
+    s.rtd=parts&&parts[2]==='00'?{at:now(),temp:parts[1]}:{at:now(),error:parts?'0x'+parts[2]:'RTD'};
+    paint();return;
+  }
+  if(q?.kind==='camera'&&line.startsWith('CAM ')){
+    try{receiveFrame(s,q,line)}catch(e){finish(s,e.message)}
+    return;
+  }
+  if(line.startsWith('SERVICE ')){
+    log('← '+line.slice(0,280));
+    if(q?.kind==='stop'&&line==='SERVICE STOP requested')finish(s,null,line);
+    else if(q?.kind==='pulse'&&line===q.expected)finish(s,null,line);
+    else if(q&&q.kind!=='stop'&&line.startsWith('SERVICE REJECT')){
+      const reason=line.includes('sync=0')?'Hai bo chưa đồng bộ. Khi trạm không chạy mẻ, kiểm tra tải, bấm DỪNG trên EITEK rồi đọc lại trạng thái.':
+        'Kiểm tra liên kết, đồng bộ hai bo, ARM và quy trình đang chạy. '+line.slice(15,180);
+      finish(s,'Firmware từ chối lệnh. '+reason);
+    }
+  }else if(line.startsWith('EITEK bench V2:')||line.startsWith('WB BOOT ')||line.startsWith('Slave V2:')){
+    $('dlg').close();s.status=null;s.epoch++;s.busy=false;s.stopping=false;s.uncertain=s.sent;
+    s.raw=null;s.rtd=null;clearImage(s);
+    finish(s,'Bo vừa khởi động lại.');
+    alertUser('Bo vừa khởi động lại. Kiểm tra tải và đọc lại trạng thái.','warn');paint();
+  }
+}
+async function readLoop(s){
+  const decoder=new TextDecoder();
+  let rest='',discard=false;
+  try{
+    while(current(s)){
+      const {done,value}=await s.reader.read();if(done)break;
+      const rows=decoder.decode(value,{stream:true}).split('\n');
+      for(let i=0;i<rows.length;i++){
+        if(!discard)rest+=rows[i];
+        if(rest.length>2200)discard=true;
+        if(i===rows.length-1)break;
+        if(!discard)processLine(s,rest.replace(/\r$/,''));
+        rest='';discard=false;
+      }
+    }
+  }catch{}finally{
+    if(portSession===s){
+      const unexpected=!s.closing;
+      s.closing=true;s.epoch++;finish(s,'Mất kết nối USB.');
+      $('dlg').close();
+      if(unexpected)alertUser('Mất USB. Chưa xác nhận dừng. Kiểm tra thiết bị và ngắt nguồn tải trực tiếp nếu cần.','bad');
+      else alertUser('Đã ngắt USB. Không có lệnh chạy nào tự gửi lại.');
+      clearImage(s);s.raw=null;s.rtd=null;
+      try{s.reader.releaseLock()}catch{}
+      try{s.writer.releaseLock()}catch{}
+      paint();
+      try{await s.port.close()}catch{note('message','Cổng USB đã mất hoặc chưa đóng được. Kiểm tra thiết bị.','bad')}
+      portSession=null;$('last').textContent='USB Serial · 115200 baud';draw();
+    }
+  }
+}
+async function openUSB(){
+  if(portSession||opening)return;
+  opening=true;paint();
+  let port,reader,writer;
+  try{
+    port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200,flowControl:'none'});
+    reader=port.readable.getReader();writer=port.writable.getWriter();
+  }catch(e){
+    try{reader?.releaseLock();writer?.releaseLock();await port?.close()}catch{}
+    if(e.name!=='NotFoundError')alertUser('Không mở được USB. Kiểm tra cáp và đóng ứng dụng đang giữ cổng. '+e.message,'bad');
+    opening=false;paint();return;
+  }
+  const s=sessionFor(port);s.reader=reader;s.writer=writer;
+  portSession=s;opening=false;s.next=now()+2300;
+  for(const k of results.keys())if(k.startsWith('usb-'))results.delete(k);
+  alertUser('Đã mở USB 115200 baud. Đang đợi bo khởi động và nhận diện cổng.');
+  draw();readLoop(s);
+  setTimeout(()=>{if(current(s)&&!running(s))readStatus(s)},2400);
+}
+async function readStatus(s,quiet=false){
+  if(!s||!current(s)||s.req||s.busy||s.stopping)return;
+  const epoch=s.epoch;
+  try{
+    const pending=request(s,'status','status',epoch,'',quiet);
+    if(!quiet)paint();
+    const v=await pending;checkSession(s,epoch);
+    if(!quiet&&!s.uncertain){
+      if(v.role==='master'&&v.link!=='1')note('message','Kiểm tra liên kết với ESP32.','warn');
+      else if(selected.group==='sensor')note('message','Vừa cập nhật lúc '+clock()+'. Kiểm tra giá trị hiển thị trước khi đánh giá.');
+      else note('message',v.role==='master'?'Đã nhận trạng thái EITEK lúc '+clock()+'.':'Đã nhận trạng thái lúc '+clock()+'.');
+    }
+  }catch(e){
+    if(current(s)&&s.epoch===epoch){
+      s.status=null;s.next=now()+3500;
+      if(!quiet||s.sent)alertUser(e.message+' Kiểm tra cổng, firmware và tải.','warn');
+    }
+  }finally{if(current(s))paint()}
+}
+function pulseCommand(d,ms){return (d.group==='relay'?'outpulse ':'calpulse ')+d.n+' '+ms}
+async function runPulse(s,d,ms){
+  if(!current(s)||running(s)||s.uncertain||d!==selected||!ms||duration()!==ms||d.locked||!d.output)return;
+  const epoch=++s.epoch,cmd=pulseCommand(d,ms);
+  s.busy=true;note('message','Đang kiểm tra trạng thái trước khi thử '+d.code+'…');paint();
+  try{
+    const v=await request(s,'status','status',epoch);
+    checkSession(s,epoch);
+    if(interlock(v))throw Error(interlock(v));
+    if(d!==selected||duration()!==ms)throw Error('Thông số thử đã thay đổi.');
+    const ack=d.group==='relay'?'SERVICE OUT'+d.n+' PULSE ACCEPTED not measured':'SERVICE PULSE ACCEPTED not measured';
+    await request(s,cmd,'pulse',epoch,ack);
+    checkSession(s,epoch);
+    s.until=now()+ms+350;s.next=now()+Math.min(ms+350,400);s.follow=true;
+    alertUser((s.sim?'Mô phỏng':'Bo nhận lệnh')+' · '+d.code+' · '+d.name+' · '+ms+' ms. Chưa xác nhận tải hoạt động.','ok');
+  }catch(e){
+    if(current(s)&&epoch===s.epoch){
+      s.status=null;s.next=now()+400;
+      if(s.until>now()){s.uncertain=true;s.follow=true}
+      alertUser(e.message+' Kiểm tra tải trực tiếp, không tự thử lại.','bad');
+    }
+  }finally{if(current(s)&&s.epoch===epoch){s.busy=false;paint()}}
+}
+async function stop(){
+  const s=portSession;
+  if(!connected()||s.stopping||(!s.sim&&s.role!=='master'&&!s.sent))return;
+  $('dlg').close();
+  const epoch=++s.epoch;s.stopping=true;s.busy=false;s.follow=false;s.uncertain=true;
+  finish(s,'Đã hủy để gửi dừng.');s.status=null;
+  note('message','Đang yêu cầu dừng. Ngắt nguồn tải trực tiếp nếu thiết bị không dừng.','warn');paint();
+  try{
+    await request(s,'stop','stop',epoch);checkSession(s,epoch);
+    s.until=0;
+    alertUser(s.sim?'Đã dừng mô phỏng.':'Bo đã nhận yêu cầu dừng. Kiểm tra tải trực tiếp.','warn');
+    const v=await request(s,'status','status',epoch);
+    checkSession(s,epoch);
+    if(interlock(v))throw Error('Chưa xác nhận được cả hai bo về trạng thái nghỉ.');
+    s.uncertain=false;
+  }catch(e){
+    if(current(s)&&epoch===s.epoch)alertUser('Chưa xác nhận dừng. Kiểm tra trực tiếp và ngắt nguồn tải nếu cần. '+e.message,'bad');
+  }finally{if(current(s)&&s.epoch===epoch){s.stopping=false;paint()}}
+}
+setInterval(()=>{
+  const s=portSession;
+  if(!connected())return;
+  if(!s.busy&&!s.stopping&&!s.req){
+    if(s.follow&&now()>=s.until){
+      s.follow=false;readStatus(s,true);
+    }else if(s.role==='master'&&now()>=s.next&&(!document.hidden||s.follow)&&(!$('dlg').open||s.follow))readStatus(s,true);
+  }
+  paint();
+},350);
+
+// Match the ESP32 UART JPEG framing and reject truncated or mixed captures.
+function crc32(bytes){
+  let crc=0xffffffff;
+  for(const byte of bytes){
+    crc^=byte;
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  return (crc^0xffffffff)>>>0;
+}
+function receiveFrame(s,q,line){
+  const p=line.split(' ');
+  if(p[2]!==q.id)return;
+  const f=q.frame;
+  if(p[1]==='ERROR'){
+    if(p[3]==='timeout')throw Error('ESP32 chưa nhận được khung hình UVC. Kiểm tra cổng OTG, nguồn camera và chế độ MJPEG.');
+    if(p[3]==='memory')throw Error('ESP32 thiếu bộ nhớ đệm để nhận ảnh camera.');
+    throw Error('Camera báo lỗi. '+p.slice(3).join(' '));
+  }
+  if(p[1]==='BEGIN'){
+    const [seq,w,h,n]=p.slice(3,7).map(Number);
+    if(f||p.length!==8||![seq,w,h,n].every(Number.isInteger)||seq<0||seq>4294967295||w<1||h<1||
+       w>65535||h>65535||n<4||n>55*1024||!/^[0-9a-f]{8}$/i.test(p[7]))throw Error('Thông tin ảnh không hợp lệ.');
+    q.frame={w,h,bytes:new Uint8Array(n),at:0,crc:parseInt(p[7],16)};
+  }else if(p[1]==='DATA'){
+    if(!f||p.length!==5||p[3]!==String(f.at)||!/^([0-9a-f]{2}){1,96}$/i.test(p[4])||
+      f.at+p[4].length/2>f.bytes.length)throw Error('Thiếu hoặc sai thứ tự dữ liệu ảnh.');
+    for(let j=0;j<p[4].length;j+=2)f.bytes[f.at++]=parseInt(p[4].slice(j,j+2),16);
+  }else if(p[1]==='END'){
+    if(p.length!==3||!f||f.at!==f.bytes.length||f.crc!==crc32(f.bytes)||f.bytes[0]!==255||
+      f.bytes[1]!==216||f.bytes[f.at-2]!==255||f.bytes[f.at-1]!==217)throw Error('Ảnh JPEG không toàn vẹn.');
+    finish(s,null,f);
+  }
+}
+function clearImage(s){
+  if(s.image)URL.revokeObjectURL(s.image);
+  s.image=null;$('photo').hidden=true;$('preview').removeAttribute('src');$('download').removeAttribute('href');
+}
+async function capture(s){
+  if(!current(s)||running(s)||(!s.sim&&cameraBlock(fresh(s))))return;
+  const epoch=++s.epoch,id=crypto.getRandomValues(new Uint32Array(1))[0]||1;
+  s.busy=true;clearImage(s);paint();note('message','Đang nhận một khung hình…');
+  let url;
+  try{
+    if(!s.sim){
+      const v=await request(s,'status','status',epoch);checkSession(s,epoch);
+      if(cameraBlock(v))throw Error(cameraBlock(v));
+    }
+    const f=await request(s,'capture '+id,'camera',epoch);checkSession(s,epoch);
+    url=URL.createObjectURL(new Blob([f.bytes],{type:'image/jpeg'}));
+    const img=new Image();img.src=url;await img.decode();checkSession(s,epoch);
+    if(img.naturalWidth!==f.w||img.naturalHeight!==f.h)throw Error('Sai kích thước JPEG.');
+    s.image=url;$('preview').src=url;$('download').href=url;$('download').download=(s.sim?'mo-phong-':'waterbench-')+id+'.jpg';
+    $('photo').hidden=false;
+    alertUser((s.sim?'Ảnh mô phỏng':'Đã nhận JPEG')+' · '+f.w+' × '+f.h+' · '+f.bytes.length+' byte.','ok');
+  }catch(e){if(url)URL.revokeObjectURL(url);if(current(s)&&s.epoch===epoch)alertUser(e.message,'bad')}
+  finally{if(current(s)&&s.epoch===epoch){s.busy=false;paint()}}
+}
+function simulate(s,q){
+  if(!s.sim||s.port||!current(s)||s.req!==q)return;
+  if(q.kind==='status'){
+    const t=now(),on=t<s.ends;
+    const x=on&&s.channel?.group==='relay'?s.channel.n:0,y=on&&s.channel?.group==='dose'?s.channel.n:0;
+    const arm=t<s.armedUntil?1:0;
+    const ph=(1.86+.015*Math.sin(t/1800)).toFixed(4);
+    processLine(s,'link=1 local='+x+' armed='+arm+' slave_state='+(y?2:arm&&s.channel?.group==='dose'?1:0)+' slave_ch='+y+
+      ' temp_c=26.30 slave_gpio1_v='+ph+' slave_gpio2_v=0.6510 ph=7.210 tds_ppm=236.1 cal_mask=0x7f all_calibrated=1 dirty_mask=7 storage_ok=1');
+  }else if(q.kind==='pulse'){
+    s.ends=now()+Number(q.cmd.split(' ')[2]);s.armedUntil=s.ends;s.channel=selected;
+    processLine(s,q.expected);
+  }else if(q.kind==='stop'){
+    s.ends=0;s.armedUntil=0;processLine(s,'SERVICE STOP requested');
+  }else if(q.kind==='camera'){
+    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+    const ctx=canvas.getContext('2d');
+    ['#eff7fb','#ffd571','#44ded6','#72c881','#b071be','#fa777b','#6388e5','#172e36'].forEach((color,i)=>{
+      ctx.fillStyle=color;ctx.fillRect(i*40,0,40,180);
+    });
+    ctx.fillStyle='#103d48';ctx.fillRect(0,117,320,63);ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';
+    ctx.fillText('MÔ PHỎNG   /   '+clock(),20,155);
+    const bytes=Uint8Array.from(atob(canvas.toDataURL('image/jpeg').split(',')[1]),c=>c.charCodeAt(0));
+    finish(s,null,{bytes,w:320,h:180});
+  }
+}
+function toggleSim(){
+  if(opening||portSession&&!sim())return;
+  if(sim()){
+    const s=portSession;s.closing=true;s.epoch++;finish(s,'Kết thúc mô phỏng.');clearImage(s);
+    log('Kết thúc mô phỏng.');portSession=null;note('message');
+    $('last').textContent='USB Serial · 115200 baud';draw();return;
+  }
+  const s=sessionFor(null);portSession=s;
+  s.next=now()+1600;
+  alertUser('Mô phỏng ngoại tuyến. Không điều khiển thiết bị thật.','warn');
+  draw();readStatus(s,true);
+}
+function dialog(title,html,action='',callback=null,check=''){
+  const dlg=$('dlg');
+  const inRun=!$('workflow').hidden;
+  dlg.innerHTML='<div class="pad stack"><div class="between"><h2 id="dlgTitle">'+title+'</h2><button class="clear small" id="cross" aria-label="Đóng">'+icon('x')+'</button></div>'+
+    html+(check?'<label><input id="verified" type="checkbox"><span>'+check+'</span></label>':'')+
+    '<div class="end">'+(!$(inRun?'runStop':'stop').disabled?'<button class="stop" id="stopNow">'+icon('stop')+' DỪNG</button>':'')+
+    '<button id="cancel">'+(action?'Hủy':'Đã hiểu')+'</button>'+(action?'<button id="confirm" class="main" '+(check?'disabled':'')+'>'+action+'</button>':'')+'</div></div>';
+  $('cancel').onclick=$('cross').onclick=()=>dlg.close();
+  if($('stopNow'))$('stopNow').onclick=inRun?()=>$('runStop').click():stop;
+  if(check)$('verified').onchange=()=>$('confirm').disabled=!$('verified').checked;
+  if(action)$('confirm').onclick=()=>{
+    if(!dlg.open||check&&!$('verified').checked)return;
+    dlg.close();callback();
+  };
+  dlg.showModal();
+}
+function askUSB(){
+  if(opening||sim())return;
+  if(connected()){
+    const s=portSession;
+    if(running(s))return;
+    dialog('Ngắt kết nối USB','<p>Ngắt cổng không gửi lệnh dừng. Kiểm tra tải đã ngừng và cách ly trước khi đóng cổng.</p>','Ngắt USB',()=>{
+      if(!current(s)||running(s))return;
+      s.closing=true;s.epoch++;paint();s.reader.cancel().catch(()=>{});
+    },'Tôi đã kiểm tra và cách ly tải.');
+    return;
+  }
+  if(!window.isSecureContext||!navigator.serial){
+    dialog('Không có Web Serial','<p>Mở tệp bằng Chrome hoặc Edge trên máy tính. Có thể chọn Mô phỏng để thử giao diện khi chưa có USB.</p>');return;
+  }
+  dialog('Kết nối USB','<p>Chọn cổng EITEK để thử rơ-le, bơm và đọc cảm biến. Chọn USB-UART của ESP32 cho camera hoặc bản kiểm tra cảm biến riêng.</p>'+
+    '<div class="note warn">'+icon('alert')+'<span>Mở USB có thể làm bo khởi động lại. Y1 từng đóng thoáng qua khi reset. Không nối tải nếu chưa xử lý nguy cơ này.</span></div>'+
+    '<p>Đóng Serial Monitor khác. Trang chỉ tự gửi <code>status</code> sau khi mở cổng.</p>',
+    'Chọn cổng',openUSB,'Tôi đã ngắt nguồn tải, tháo dây COM/Y và chỉ cắm USB dữ liệu. Không có mẻ đang chạy.');
+}
+function askPulse(){
+  const s=portSession,d=selected,ms=duration();
+  if(!connected()||!ms||!d.output||d.locked||running(s)||interlock(fresh(s))||s.uncertain)return;
+  if(s.sim){runPulse(s,d,ms);return}
+  const kv=(label,v)=>'<div class="kv"><span class="muted">'+label+'</span><b>'+v+'</b></div>';
+  dialog('Xác nhận thử một xung','<div>'+kv('Thiết bị',d.code+' · '+d.name)+kv('Bo',boards[d.group])+
+    kv('Chân','GPIO '+d.pin)+(d.group==='relay'?kv('Sơ đồ',wiringName):'')+
+    (d.code==='Y2'||d.code==='Y6'?kv('Phạm vi','Cả 3 ly cùng lúc'):'')+kv('Thời gian',ms+' ms')+kv('Lệnh USB','<code>'+pulseCommand(d,ms)+'</code>')+'</div>'+
+    '<div class="note warn">'+icon('alert')+'<span>Bo sẽ điều khiển đầu ra thật và có thể đánh dấu các lọ cần rửa. Không thử với hóa chất, khi đang chạy mẻ hoặc khi chưa xử lý nguy cơ kích lúc reset.</span></div>',
+    'Thử '+d.code,()=>runPulse(s,d,ms),'Tôi đã đối chiếu đúng dây, kênh, tải và mức kích. Đã cách ly các tải khác, có người giám sát và có thể ngắt nguồn trực tiếp.');
+}
+$('help').onclick=()=>dialog('Hướng dẫn kiểm tra',
+  '<div class="stack info"><p><b>1. Đối chiếu dây</b><br>Để trống Y1. Y2 cấp nước mẫu và Y6 cấp nước cất cho cả ba ly. Y3–Y5 xả lần lượt NO₂, NO₃, NH₃. Y7 xả tổng, Y8 chiếu sáng. Trang không tự nhận diện dây thực tế.</p>'+
+  '<p><b>2. Kết nối USB</b><br>Dùng Chrome hoặc Edge trên máy tính. Bản eitek-production điều khiển cả hai bo qua EITEK ở 115200 baud. Bản mặc định khóa đầu ra. Cần liên kết và đồng bộ với slave-production. Nếu chưa đồng bộ, chỉ khi trạm không chạy mẻ và tải đã cách ly, bấm DỪNG trên EITEK rồi đọc lại trạng thái.</p>'+
+  '<p><b>3. Thử từng tải</b><br>Chọn một kênh, bắt đầu ở 250 ms và kiểm tra tên tải trong hộp xác nhận. Chỉ dùng tải thử phù hợp hoặc nước sạch. Bo có thể giữ ARM tới 30 giây. Lệnh được chấp nhận chưa chứng minh tải đã chạy.</p>'+
+  '<p><b>4. Dừng và xác minh</b><br>DỪNG gửi <code>stop</code> tới EITEK, có thể làm gián đoạn cả mẻ. Phản hồi chỉ xác nhận yêu cầu. Kiểm tra trực tiếp cả hai bo. Nếu mất USB hoặc còn tải chạy, dùng phương tiện ngắt nguồn độc lập.</p>'+
+  '<p><b>5. Ghi kết quả</b><br>Chọn Đạt hoặc Lỗi theo quan sát. Xuất CSV trước khi đóng trang. Nhật ký giữ tối đa 1.500 sự kiện và hiển thị 120 mục mới nhất. Các lần mô phỏng được gắn nhãn riêng.</p></div>');
+$('tabs').onclick=e=>{const group=e.target.closest('[data-tab]')?.dataset.tab;if(group)choose(all.find(d=>d.group===group&&!d.locked))};
+$('list').onclick=e=>{const id=e.target.closest('[data-id]')?.dataset.id;if(id)choose(all.find(d=>d.code===id),true)};
+$('duration').onclick=e=>{const ms=e.target.closest('[data-ms]')?.dataset.ms;if(ms&&!running(portSession)){$('ms').value=ms;paint()}};
+$('ms').oninput=paint;
+$('usb').onclick=askUSB;$('demo').onclick=toggleSim;$('stop').onclick=stop;
+$('refresh').onclick=()=>readStatus(portSession);
+$('fire').onclick=()=>{
+  if(!connected()||$('fire').disabled)return;
+  if(selected.output)askPulse();
+  else if(selected.group==='cam')capture(portSession);
+  else readStatus(portSession);
+};
+function review(mark){
+  if(selected.locked||running(portSession)||!connected())return;
+  const k=key(selected);
+  if(mark)results.set(k,mark);else results.delete(k);
+  const raw=selected.group==='sensor'?' · '+Array.from($('readings').children).map(el=>el.firstChild.textContent+' '+el.lastChild.textContent).join(' · '):'';
+  log(selected.code+' · '+selected.name+' · '+(mark==='ok'?'Đạt':mark?'Lỗi':'Bỏ đánh giá')+raw,mark);
+  list();paint();
+}
+$('yes').onclick=()=>review('ok');$('no').onclick=()=>review('bad');$('undo').onclick=()=>review('');
+$('goLog').onclick=()=>$('journal').scrollIntoView({block:'end',behavior:'smooth'});
+$('export').onclick=()=>{
+  const cell=x=>{let s=String(x);if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+  const rows=[['Thời gian UTC','Chế độ','Sơ đồ','Kênh','Thiết bị','Sự kiện'],...events.slice().reverse()];
+  const csv='\ufeff'+rows.map(row=>row.map(cell).join(';')).join('\r\n');
+  const a=document.createElement('a');a.download='WaterBench-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+window.addEventListener('beforeunload',e=>{
+  if(connected()&&!sim()&&(running(portSession)||portSession.uncertain||portSession.status?.armed==='1')){
+    e.preventDefault();e.returnValue='';
+  }
+});
+$('logs').textContent='Chưa có sự kiện. Phản hồi từ bo và kết quả quan sát sẽ hiện tại đây.';
+if(location.hash==='#camera')selected=all.find(d=>d.group==='cam');
+draw();
+
+// USB-only supervised batches. The boards own all timing and relay/dose outputs.
+// Ordered COM8 snapshot. Each channel has two endpoints and a separate check.
+function readDropRow(rows,line){
+ const match=/^DROP CH([1-7])((?: \d{1,5}){6})$/.exec(line);
+ if(!match||+match[1]!==rows.length+1)return false;
+ const values=match[2].trim().split(' ').map(Number);
+ const [a,x,b,y,c,z]=values,verified=values.some(Boolean);
+ if(verified){
+  if(a<250||b>10000||b-a<500||c<=a||c>=b||!x||y<=x||y>65535||z<=x||z>=y)return false;
+  const expected=x*(b-a)+(c-a)*(y-x);
+  if(Math.abs(expected-z*(b-a))*100>expected*5)return false;
+ }
+ rows.push({verified,draft:false,values});
+ return true;
+}
+function dropMs(row,count){
+ if(!row?.verified)return 0;
+ const [a,x,b,y]=row.values;
+ if(!Number.isInteger(count)||count<x||count>y)return 0;
+ const ms=a+Math.round((count-x)*(b-a)/(y-x)),expected=x*(b-a)+(ms-a)*(y-x);
+ return Math.abs(expected-count*(b-a))*100<=expected*5?ms:0;
+}
+const deviceOpening=()=>opening;
+(()=>{
+ const names=['','NO₂','NO₃','NH₃/NH₄'], codes=['','no2','no3','nh3'], bits=[0,1,2,4], pumps=[0,3,28,96];
+ const steps={idle:'Chờ',sample:'Lấy mẫu',confirm_sample:'Kiểm tra mẫu',reagent1:'Định lượng 1',reagent2:'Định lượng 2',reagent3:'Định lượng 3',mix1:'Trộn lần 1',mix2:'Trộn lần 2',mix3:'Trộn lần 3',powder_add:'Thêm bột',powder_mix:'Lắc mẫu',reaction:'Đang phản ứng',image:'Chụp ảnh',drain:'Xả ly',total_drain:'Xả tổng',complete:'Hoàn tất',fault:'Lỗi'};
+ const washes={idle:'',route:'Kiểm tra 3 ly',initial_drain:'Xả trước khi rửa',initial_total:'Xả tổng ban đầu',fill:'Y6 cấp nước cất',settle:'Ngâm 60 giây',drain:'Rửa và xả',total:'Xả tổng',verify:'Kiểm tra ly',complete:'Rửa xong',fault:'Lỗi rửa'};
+ const ids=mask=>[1,2,3].filter(i=>bits[i]&mask);
+ const selectedNames=m=>ids(m).map(i=>names[i]).join(' · ');
+ const needMask=m=>ids(m).reduce((r,i)=>r|pumps[i],0);
+ const io={master:null,slave:null},logs=[];
+ let view='devices',mask=7,busy=false,pending=null,paused=false,epoch=0,opening='',armed=false,slot=null,lastTick=0,previousState='',image=null,rx=null;
+ let times=[];
+ const key='wb.usb.daily.v1',validTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+ try{
+  const saved=JSON.parse(localStorage.getItem(key)||'[]');
+  if(Array.isArray(saved)&&saved.length<=8&&saved.every(validTime))times=[...new Set(saved)].sort();
+ }catch{}
+ const vn=ms=>new Date(ms+7*3600000).toISOString();
+ function nextDue(ms){
+  return times.map(t=>{
+   const due=Date.parse(vn(ms).slice(0,10)+'T'+t+':00+07:00');
+   return due>ms?due:due+86400000;
+  }).sort((a,b)=>a-b)[0]||null;
+ }
+ const fmtDue=ms=>vn(ms).slice(11,16)+' · '+vn(ms).slice(8,10)+'/'+vn(ms).slice(5,7);
+ function event(text,kind=''){
+  logs.unshift(vn(Date.now()).slice(11,19)+'  '+text);logs.length=Math.min(logs.length,80);
+  $('runLog').textContent=logs.join('\n');
+  if(kind)note('runInfo',text,kind==='info'?'':kind);
+ }
+ const freshPort=p=>p?.value&&now()-p.at<2800&&!p.closing;
+ const master=()=>freshPort(io.master)?io.master.value:null;
+ const slave=()=>freshPort(io.slave)?io.slave.value:null;
+ const runningJob=m=>!!m&&(m.b.state===1||!['idle','complete','fault'].includes(m.c.step));
+ const activeMask=()=>view==='schedule'?7:mask;
+ const dropsMode=()=>$('runDoseUnit').value==='drops';
+ const pumpIds=sel=>[1,2,3,4,5,6,7].filter(i=>needMask(sel)&(1<<(i-1)));
+ const dropsMask=s=>s?.drops?.reduce((bits,r,i)=>bits|(r.verified?1<<i:0),0);
+ const activeCal=s=>dropsMode()?dropsMask(s):s?.cal;
+ const activeRemote=m=>dropsMode()?m?.dropMask:Number(m?.v.cal_mask);
+ const profileMask=m=>m?m.profiles&(dropsMode()?m.byDrop:~(m.byDrop||0)):0;
+ const doseCount=i=>/^[1-9]\d{0,4}$/.test($('wb_drops'+i).value)?Number($('wb_drops'+i).value):0;
+ const dropSnapshot=sel=>JSON.stringify(pumpIds(sel).map(i=>[doseCount(i),slave()?.drops?.[i-1]?.values]));
+ let stagedDrops={};
+ function dropIssue(sel,m,s){
+  if(!dropsMode())return '';
+  if(!s?.drops||m?.dropMask===undefined)return 'Cần firmware hỗ trợ giọt trên cả COM8 và COM11.';
+  if(dropsMask(s)!==m.dropMask)return 'Hai bo chưa đồng bộ hiệu chỉnh giọt.';
+  for(const i of pumpIds(sel)){
+   const row=s.drops[i-1],n=doseCount(i);
+   if(!row.verified)return 'Chưa hiệu chỉnh giọt CH'+i+'.';
+   if(!dropMs(row,n))return 'CH'+i+' cần số giọt nguyên trong khoảng đã đo '+row.values[1]+'–'+row.values[3]+'.';
+  }
+  return '';
+ }
+ function dosesReady(m,sel){
+  return (profileMask(m)&loaded&sel)===sel&&(!dropsMode()||ids(sel).every(i=>stagedDrops[i]===dropSnapshot(bits[i])));
+ }
+ const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ function disarm(reason){
+  if(armed)event('Đã tắt lịch. '+reason,'warn');
+  armed=false;slot=null;
+ }
+ function clearPhoto(){
+  if(image)URL.revokeObjectURL(image.url);
+  image=null;rx=null;$('runImage').removeAttribute('src');$('runImage').hidden=true;
+ }
+ function receivePhoto(line){
+  const r=rx;
+  if(!r?.req||!line.startsWith('CAM '))return;
+  try{receiveFrame(r,r.req,line)}catch(e){r.req?.reject(e)}
+ }
+ function watchPhoto(id,batch,analyte){
+  clearPhoto();
+  const r=rx={};
+  r.req={id:String(id),reject:e=>{if(rx===r){rx=null;event(e.message,'bad')}},
+   resolve:async f=>{
+    const url=URL.createObjectURL(new Blob([f.bytes],{type:'image/jpeg'}));
+    try{
+     const preview=new Image();preview.src=url;await preview.decode();
+     if(preview.naturalWidth!==f.w||preview.naturalHeight!==f.h)throw Error('Sai kích thước ảnh');
+     if(rx!==r){URL.revokeObjectURL(url);return}
+     rx=null;image={url,id,batch,analyte};
+     $('runImage').src=url;$('runImage').hidden=false;
+     event('Đã nhận ảnh '+analyte+' · '+f.w+' × '+f.h);paintRun();
+    }catch{URL.revokeObjectURL(url);if(rx===r){rx=null;event('Không đọc được ảnh của ly.','bad')}}
+   }};
+ }
+ function currentPrompt(m){
+  if(!m)return null;
+  const {b,c}=m,i=b.owner,s=b[codes[i]];
+  if(c.step==='route')return ['clean route 1','Đã kiểm tra 3 ly, nguồn nước cất và đường xả. Bắt đầu rửa.'];
+  if(c.step==='verify')return ['clean verify '+c.vial,'Đã kiểm tra ly '+c.vial+' ('+names[c.vial]+') sạch và xả hết.'];
+  if(b.state!==1)return null;
+  if(b.route_pending)return ['batch route '+b.route_pending,'Đã kiểm tra cả 3 ly và đường cấp mẫu. Chuẩn bị '+names[b.route_pending]+'.'];
+  if(b.work===1&&['confirm_sample','mix1','mix2','mix3','powder_add','powder_mix'].includes(s)){
+   const msg={confirm_sample:'Đã kiểm tra 5 mL nước mẫu trong ly.',powder_add:'Đã thêm bột NO₃.',powder_mix:'Đã lắc mẫu đủ 10 giây.'};
+   return ['batch confirm '+i,names[i]+' · '+(msg[s]||'Đã trộn mẫu lần '+s.slice(-1)+'.')];
+  }
+  if(b.work===2&&i){
+   if(!m.optical)return ['batch optical '+i,'Camera và ánh sáng đã sẵn sàng cho ly '+names[i]+'.'];
+   if(m.capture&&image?.id===m.capture&&image.batch===b.batch_id&&image.analyte===codes[i].toUpperCase())return ['batch image '+i+' '+m.capture,'Đã xem ảnh và xác nhận đúng mẫu '+names[i]+'.'];
+  }
+  return null;
+ }
+ function blocked(selected,kind='batch'){
+  if(pumpHeld())return 'Đang chờ hết thời gian xung thử. Kiểm tra trực tiếp bơm đã dừng.';
+  const m=master(),s=slave();
+  if(!m||!s)return 'Cần phản hồi mới từ cả hai bo USB test.';
+  if(paused)return 'Đã gián đoạn. Kiểm tra thiết bị và đồng bộ lại bằng DỪNG.';
+  if(s.estop)return 'Bo phụ đang dừng khẩn cấp.';
+  const v=m.v;
+  if(v.link!=='1'||!m.sync)return 'Hai bo chưa đồng bộ ESP-NOW.';
+  if(v.storage_ok!=='1'||!m.c.storage_ok)return 'Bộ nhớ trạng thái chưa sẵn sàng.';
+  if(v.armed!=='0'||v.local!=='0'||v.relay_mask!=='0'||v.slave_ch!=='0'||v.slave_state!=='0'||s.armed||s.ch||s.camera||!s.off)return 'Đầu ra hoặc camera chưa nghỉ.';
+  if(m.b.state!==0||m.c.step!=='idle')return 'Hãy kết thúc quy trình trước.';
+  if(kind==='load')return '';
+  if(kind==='wash')return m.wash&&washLoaded?'':'Chưa nạp đủ thông số rửa.';
+  if(v.dirty_mask!=='0'||m.c.dirty_mask!==0||!m.c.ready_for_assay)return 'Cần rửa và xác minh cả 3 ly.';
+  const need=needMask(selected);
+  const issue=dropIssue(selected,m,s);if(issue)return issue;
+  if(activeCal(s)!==activeRemote(m)||(activeCal(s)&need)!==need)return 'Chưa hiệu chỉnh đủ bơm cho chất đã chọn.';
+  if(!dosesReady(m,selected))return 'Nạp thông số đo cho các chất đã chọn.';
+  return '';
+ }
+ function completeStatus(p,value){
+  const q=p.probe;if(!q)return;
+  p.probe=null;clearTimeout(q.timer);p.at=now();p.value=value;
+  q.resolve(value);
+ }
+ function parse(p,line){
+  if(!line||io[p.role]!==p)return;
+  if(calReply?.port===p&&calReply.receive(line))return;
+  if(/^(?:WB BOOT |EITEK bench |Slave V2:|DRY WATCHDOG READY|ESP-ROM:)/.test(line)&&p.value){
+   p.value=null;invalidate('Bo vừa khởi động lại.');return;
+  }
+  const t=p.probe;
+  if(p.role==='slave'){
+   if(line.startsWith('CAM ')&&!line.startsWith('CAM UART '))receivePhoto(line);
+   if(!t)return;
+   if(line.startsWith('DROP ')){
+    if(!readDropRow(t.drops??=[],line))t.fail();
+    return;
+   }
+   let a=/^CAM UART state=([0-4]) estop=([01])$/.exec(line);
+   if(a){t.cam=+a[1];t.estop=+a[2];return}
+   a=/^PUMP_IO active_low=([01]) high_mask=(0x[\da-f]{2})$/i.exec(line);
+   if(a){t.off=a[1]==='1'&&Number(a[2])===255;return}
+   a=/^armed=([01]) ch=([0-8])$/.exec(line);
+   if(a){t.armed=+a[1];t.ch=+a[2];return}
+   a=/^USB SLAVE (\d+)$/.exec(line);
+   if(a&&+a[1]<=127&&t.armed!==undefined&&t.cam!==undefined&&t.off!==undefined)
+    completeStatus(p,{cal:+a[1],drops:t.drops?.length===7?t.drops:null,camera:t.cam,estop:t.estop,off:t.off,armed:t.armed,ch:t.ch});
+   return;
+  }
+  if(line.startsWith('GW ACK ')){
+   const a=JSON.parse(line.slice(7)),q=pending;
+   if(!q||!p.value||a.request_id!==q.id||a.seq!==q.seq||a.boot_id!==q.boot||a.version!==1)return;
+   p.value.seq=a.seq;pending=null;clearTimeout(q.timer);
+   if(a.accepted===true)q.resolve();
+   else q.reject(Error('Bo từ chối '+q.cmd+' · '+a.reason));
+   return;
+  }
+  if(/^BATCH IMAGE \{/.test(line)){
+   const f=JSON.parse(line.slice(12));
+   if(f.batch_id===master()?.b.batch_id&&Number.isInteger(f.capture_id)&&f.capture_id>=1&&f.capture_id<=65536)watchPhoto(f.capture_id,f.batch_id,f.analyte);
+  }
+  if(/^(BATCH START |BATCH COMPLETE |BATCH REACTION |BATCH ROUTE |BATCH OPTICAL |CLEAN COMPLETE )/.test(line))event(line.split(';')[0]);
+  if(/^(BATCH FAULT |CLEAN FAULT |USB FAULT )/.test(line)){disarm('Lỗi quy trình.');event(line,'bad')}
+  if(!t)return;
+  if(line.startsWith('link='))t.v=parseStatus(line);
+  if(line.startsWith('BATCH STATUS '))t.b=JSON.parse(line.slice(13));
+  if(line.startsWith('CLEAN STATUS '))t.c=JSON.parse(line.slice(13));
+  const extra=/^USB DROPS (\d{1,3}) ([0-7])$/.exec(line);
+  if(extra&&+extra[1]<128){t.dropMask=+extra[1];t.byDrop=+extra[2];return}
+  const a=/^USB MASTER ([0-9a-f]{16}) (\d+) ([01]) ([0-7]) ([01]) ([01]) (\d+)$/.exec(line);
+  const vial=i=>Number.isInteger(i)&&i>=0&&i<=3;
+  if(a&&t.v?.role==='master'&&t.b&&t.c&&Object.hasOwn(washes,t.c.step)&&[0,1,2,3].includes(t.b.state)
+   &&typeof t.b.batch_id==='string'&&vial(t.b.owner)&&vial(t.b.route_pending)&&vial(t.c.vial)
+   &&(t.c.step!=='verify'||t.c.vial>0)&&codes.slice(1).every(k=>Object.hasOwn(steps,t.b[k]))){
+   if(p.value&&p.value.boot!==a[1])invalidate('EITEK vừa khởi động lại.');
+   completeStatus(p,{v:t.v,b:t.b,c:t.c,boot:a[1],seq:+a[2],sync:+a[3],profiles:+a[4],wash:+a[5],optical:+a[6],capture:+a[7],byDrop:t.byDrop,dropMask:t.dropMask});
+  }
+ }
+ function failPending(why){
+  calReply?.fail(why);
+  if(pending){clearTimeout(pending.timer);pending.reject(Error(why));pending=null}
+ }
+ function invalidate(why){
+  volumeTable=null;
+  ++epoch;loaded=0;washLoaded=false;disarm(why);failPending(why);clearPhoto();paused=true;
+  if($('dlg').open)$('dlg').close();
+  event(why+' Kiểm tra tải trực tiếp.','bad');
+ }
+ function send(p,line){
+  if(!p||p.closing||io[p.role]!==p)return Promise.reject(Error('USB đã đóng.'));
+  return p.writer.write(new TextEncoder().encode(line+'\n'));
+ }
+ function probe(p){
+  if(!p||p.closing)return Promise.reject(Error('Thiếu cổng USB.'));
+  if(p.probe)return p.probe.promise;
+  const t={};p.probe=t;
+  t.promise=new Promise((resolve,reject)=>{
+   t.resolve=resolve;
+   t.fail=()=>{if(p.probe===t){p.probe=null;clearTimeout(t.timer);reject(Error('Không nhận được trạng thái từ '+p.name+'.'))}};
+   t.timer=setTimeout(t.fail,1800);
+   send(p,'usb status').catch(t.fail);
+  });
+  return t.promise;
+ }
+ async function read(p){
+  let rest='';const decoder=new TextDecoder();
+  try{
+   while(!p.closing){
+    const {value,done}=await p.reader.read();if(done)break;
+    const lines=(rest+decoder.decode(value,{stream:true})).split(/\r?\n/);rest=lines.pop();
+    if(rest.length>2400)throw Error('Dữ liệu quá dài.');
+    for(const l of lines)parse(p,l.trim());
+   }
+  }catch{}finally{
+   if(io[p.role]===p){
+    if(!p.closing){const active=busy||outputInUse();invalidate('Mất '+p.name+'.');if(active&&p.role==='slave'&&io.master)send(io.master,'stop').catch(()=>{})}
+    p.closing=true;p.probe?.fail();io[p.role]=null;
+    try{p.reader.releaseLock();p.writer.releaseLock()}catch{}
+    try{await p.port.close()}catch{}
+    paintRun();
+   }
+  }
+ }
+
+ let loaded=0,washLoaded=false,stopping=false,soakSince=null,needsKey='';
+ const roles=['master','slave'];
+ const boardName=role=>role==='master'?'COM11 · EITEK':'COM8 · ESP32';
+ const portButton=role=>$(role==='master'?'runMaster':'runSlave');
+ function choose(role){
+  if(opening||busy||stopping||armed||pumpHeld()||(io[role]&&outputInUse())||portSession)return;
+  const p=io[role],name=boardName(role);
+  if(p){
+   dialog('Ngắt '+name,'<p>Đóng cổng không thay cho DỪNG. Chỉ ngắt khi đã cách ly tải.</p>','Ngắt USB',()=>{
+    if(io[role]!==p||busy||armed||outputInUse())return;
+    ++epoch;loaded=0;washLoaded=false;volumeTable=null;p.closing=true;p.reader.cancel().catch(()=>{});paintRun();
+   },'Đã dừng và cách ly bơm, van.');
+  }else{
+   dialog('Kết nối '+name,'<p>Mở cổng có thể làm bo reset và kích đầu ra thoáng qua. Chọn '+name+' trong hộp thoại Chrome.</p>','Chọn cổng',()=>openPort(role),
+    'Đã ngắt VCC1, VCC2, cách ly tải và dây COM/Y trên cả hai bo. Chỉ còn USB logic, không có mẻ đang chạy.');
+  }
+ }
+ async function openPort(role){
+  if(opening||io[role]||portSession||armed||view==='devices')return;
+  opening=role;paintRun();
+  const pid=role==='master'?0x7523:0x55d3,name=boardName(role);
+  let port,opened=false,reader,writer;
+  try{
+   if(!navigator.serial)throw Error('Cần Chrome trên máy tính có Web Serial.');
+   port=await navigator.serial.requestPort({filters:[{usbVendorId:0x1a86,usbProductId:pid}]});
+   const info=port.getInfo();
+   if(info.usbProductId!==pid||info.usbVendorId!==0x1a86)throw Error('Sai bộ chuyển USB của '+name);
+   await port.open({baudRate:115200,bufferSize:65536});opened=true;
+   reader=port.readable.getReader();writer=port.writable.getWriter();
+   const p=io[role]={role,name,port,reader,writer,next:now()+2200};
+   read(p);event('Đã mở '+name+'. Đang đọc trạng thái.','info');
+  }catch(e){
+   try{reader?.releaseLock();writer?.releaseLock();if(opened)await port.close()}catch{}
+   event(e.name==='NotFoundError'?'Đã hủy chọn cổng.':'Không mở được '+name+'. '+e.message,'warn');
+  }finally{opening='';paintRun()}
+ }
+ function gateway(cmd){
+  const m=master();
+  if(!m||pending||!slave()||paused||stopping||m.seq>=4294967295)throw Error('Phiên điều khiển chưa sẵn sàng.');
+  const seq=m.seq+1,boot=m.boot,id=nonce();
+  const line='gw '+boot+' '+seq+' '+id+' '+cmd;
+  if(line.length>=128)throw Error('Lệnh quá dài.');
+  return new Promise((resolve,reject)=>{
+   const q=pending={resolve,reject,id,boot,seq,cmd};
+   const failed=()=>{
+    if(pending!==q)return;
+    invalidate('Không rõ kết quả lệnh '+cmd+'. Không tự gửi lại.');
+    send(io.master,'stop').catch(()=>{});
+   };
+   q.timer=setTimeout(failed,3000);
+   send(io.master,line).catch(failed);
+  });
+ }
+ async function freshPair(){
+  // If a read was already underway, wait for a second snapshot after the click/ACK.
+  await Promise.all(roles.map(async role=>{
+   const p=io[role];
+   if(p?.probe)await p.probe.promise;
+   await probe(p);
+  }));
+ }
+ async function halt(){
+  if(stopping)return;
+  stopping=true;++epoch;disarm('Đã nhấn DỪNG.');failPending('Đã hủy yêu cầu.');clearPhoto();
+  if($('dlg').open)$('dlg').close();
+  paused=true;paintRun();
+  try{
+   await send(io.master,'stop');
+   event('Đã gửi STOP qua COM11. Kiểm tra bơm và van trực tiếp.','warn');
+   await freshPair();
+   if(!idleOutputs(master(),slave()))throw Error('Chưa xác nhận trạng thái nghỉ trên hai bo.');
+   paused=false;pulseUntil=0;event('Hai bo báo nghỉ, ESP-NOW đã đồng bộ. Kiểm tra tải thực tế.','ok');
+  }catch(e){event(e.message+' Kiểm tra nguồn tải và kết nối.','bad')}
+  finally{stopping=false;paintRun()}
+ }
+ function idleOutputs(m,s,allowImage=false){
+  return !!(m&&s&&!s.estop&&!s.armed&&!s.ch&&!s.camera&&s.off&&m.v.link==='1'&&(m.sync||allowImage)&&
+   m.v.local==='0'&&m.v.armed==='0'&&m.v.relay_mask==='0'&&m.v.slave_ch==='0'&&m.v.slave_state==='0');
+ }
+ const promptKey=m=>JSON.stringify([m?.boot,m?.b,m?.c,m?.optical,m?.capture,currentPrompt(m)?.[0]]);
+ const resetCmd=m=>!m||runningJob(m)?'':['complete','fault'].includes(m.c.step)?'clean reset':m.b.state>=2?'batch reset':'';
+ async function execute(commands,check,success,after){
+  if(busy||stopping||paused||!master()||!slave())return;
+  const start=epoch,boot=master().boot;
+  busy=true;paintRun();
+  try{
+   await freshPair();
+   for(const cmd of commands){
+    if(start!==epoch||master()?.boot!==boot)throw Error('Phiên USB đã thay đổi.');
+    const why=check(master(),slave());
+    if(why)throw Error(why);
+    await gateway(cmd);
+    event('EITEK đã nhận '+cmd);
+    await freshPair();
+   }
+   if(start!==epoch||master()?.boot!==boot)throw Error('Phiên USB đã thay đổi.');
+   after?.();event(success,'ok');
+  }catch(e){
+   if(start===epoch){disarm('Có lỗi trong lúc gửi lệnh.');event(e.message,'bad')}
+  }finally{busy=false;paintRun()}
+ }
+ const fields=[
+  ['sample','Y2 · 5 mL/ly'],['fill','Y6 · 10 mL/ly'],['total','Y7 · Xả tổng'],
+  ...ids(7).map(i=>['drain'+i,'Y'+(i+2)+' · Xả '+names[i]]),
+  ...Array.from({length:7},(_,j)=>['dose'+(j+1),'CH'+(j+1)+' · '+names[j<2?1:j<5?2:3]])
+ ];
+ for(const [id,title] of fields){
+  const dose=id.startsWith('dose'),label=document.createElement('label'),input=document.createElement('input');
+  label.textContent=title;
+  Object.assign(input,{type:'number',id:'wb_'+id,min:'1',max:dose?'65535':'10000',step:'1',placeholder:dose?'µL':'ms',autocomplete:'off'});
+  input.oninput=()=>{
+   if(id!=='fill')loaded=0;
+   if(!dose&&id!=='sample')washLoaded=false;
+   paintRun();
+  };
+  label.append(input);$('runInputs').append(label);
+ }
+ for(let i=1;i<=7;i++){
+  const label=document.createElement('label'),el=document.createElement('input'),info=document.createElement('small');
+  label.textContent='CH'+i+' · '+names[i<=2?1:i<=5?2:3];
+  Object.assign(el,{id:'wb_drops'+i,type:'number',min:'1',max:'65535',step:'1',placeholder:'Số giọt',autocomplete:'off'});
+  el.oninput=()=>{loaded&=~(i<=2?1:i<=5?2:4);paintRun()};
+  info.id='dropHint'+i;
+  label.append(el,info);$('runDropGrid').append(label);
+ }
+ function paintDoses(sel,s,canEdit){
+  const byDrop=dropsMode(),channels=pumpIds(sel);
+  $('runDoseUnit').disabled=!canEdit||armed;
+  $('dropPanel').hidden=!byDrop;$('ulHelp').hidden=byDrop;
+  for(let i=1;i<=7;i++){
+   const input=$('wb_drops'+i),row=s?.drops?.[i-1],hint=$('dropHint'+i);
+   $('wb_dose'+i).parentElement.hidden=byDrop;
+   input.parentElement.hidden=!channels.includes(i);
+   input.disabled=!canEdit||!byDrop||!channels.includes(i);
+   const ms=dropMs(row,doseCount(i));
+   const text=!s?'Chờ COM8':!s.drops?'Thiếu firmware giọt':!row.verified?'Cần hiệu chỉnh CH'+i:
+    row.values[1]+'–'+row.values[3]+' giọt'+(ms?' · ≈ '+ms+' ms':input.value?' · Ngoài khoảng':'');
+   input.setAttribute('aria-invalid',!!input.value&&!ms&&!!row?.verified);
+   if(hint.textContent!==text){hint.textContent=text;hint.className=ms?'ok':''}
+  }
+ }
+ function dropSummary(sel){
+  return pumpIds(sel).map(i=>'CH'+i+' · '+doseCount(i)+' giọt · ≈ '+dropMs(slave()?.drops?.[i-1],doseCount(i))+' ms').join('<br>');
+ }
+ $('runDoseUnit').value=location.hash==='#no2'?'drops':'ul';
+ $('runDoseUnit').onchange=()=>{loaded=0;stagedDrops={};showPump(pumpChannel);paintRun()};
+ function value(id){
+  const input=$('wb_'+id);
+  if(!/^[1-9]\d*$/.test(input.value)||!input.validity.valid){
+   input.focus();throw Error('Kiểm tra '+fields.find(f=>f[0]===id)[1]+'. Nhập số nguyên từ 1 đến '+input.max+' '+input.placeholder+'.');
+  }
+  return +input.value;
+ }
+ function profiles(wash,selected){
+  if(!wash&&dropsMode()){
+   const why=dropIssue(selected,master(),slave());
+   if(why)throw Error(why);
+  }
+  const total=value('total'),fill=value(wash?'fill':'sample');
+  return ids(wash?7:selected).map(i=>{
+   const drain=value('drain'+i);
+   if(wash){
+    if(fill+drain>10000)throw Error('Tổng thời gian Y6 và xả thêm của '+names[i]+' vượt 10.000 ms.');
+    return ['clean profile',i,0,fill,60000,drain,total,2].join(' ');
+   }
+   const doses=pumpIds(bits[i]).map(n=>dropsMode()?doseCount(n):value('dose'+n));
+   return [codes[i]+(dropsMode()?' drops':' profile'),0,fill,...doses,drain,total].join(' ');
+  });
+ }
+ function loadProfiles(wash){
+  const sel=activeMask();
+  try{
+   const cmds=profiles(wash,sel),snap=!wash&&dropsMode()?dropSnapshot(sel):null;
+   dialog(wash?'Nạp thông số rửa':'Nạp thông số đo','<p>Chỉ lưu trong RAM đến khi đặt lại quy trình hoặc khởi động lại bo.</p>'+(snap?'<p>'+dropSummary(sel)+'</p>':'')+'<div class="note">'+cmds.join('<br>')+'</div>','Nạp thông số',()=>{
+    if(wash)washLoaded=false;else loaded&=~sel;
+    execute(cmds,()=>blocked(sel,'load')||((snap&&snap!==dropSnapshot(sel))||profiles(wash,sel).join()!==cmds.join()?'Thông số vừa thay đổi.':''),
+     'Đã nạp thông số '+(wash?'rửa 3 ly.':selectedNames(sel)+'.'),()=>{
+      if(wash)washLoaded=!!master().wash;
+      else{
+       if(snap&&snap!==dropSnapshot(sel))throw Error('Hiệu chỉnh đã đổi. Hãy kiểm tra và nạp lại.');
+       loaded|=sel&profileMask(master());
+       if(snap)for(const i of ids(sel))stagedDrops[i]=dropSnapshot(bits[i]);
+      }
+      if(wash?!washLoaded:!dosesReady(master(),sel))throw Error('EITEK chưa xác nhận đủ thông số.');
+     });
+   },'Tôi đã đo và kiểm tra thời gian, thể tích và đơn vị.');
+  }catch(e){event(e.message,'warn')}
+ }
+
+ function askStart(wash){
+  const selected=wash?7:activeMask(),kind=wash?'wash':'batch';
+  if((armed&&!wash)||blocked(selected,kind))return;
+  dialog(wash?'Rửa cả 3 ly':'Đo '+selectedNames(selected),
+   '<p>'+(wash?'Xả trước, cấp 10 mL/ly, ngâm 60 giây. Lượt hai mở Y3–Y5 cùng Y6, xả thêm theo từng ly rồi chạy Y7 riêng.':
+    'Y2 cấp mẫu cho cả 3 ly. Chỉ các bơm của chất đã chọn được định lượng. Bo sẽ chờ bạn xác nhận trước khi cấp mẫu.')+'</p>'+(!wash&&dropsMode()?'<p>'+dropSummary(selected)+'</p>':''),
+   'Bắt đầu',()=>execute([wash?'clean start 7':'batch start manual '+selected],
+     ()=>armed&&!wash?'Đang bật lịch.':blocked(selected,kind),'Đã bắt đầu. Theo dõi bước xác nhận trên màn hình.',clearPhoto),
+   'Đã kiểm tra đường ống, ly, mức nghỉ các đầu ra và có thể ngắt nguồn tải trực tiếp. Tôi đang giám sát.');
+ }
+ function askStep(){
+  const m=master(),q=currentPrompt(m),token=promptKey(m);
+  if(!q||paused||busy)return;
+  const [cmd,text]=q,canProceed=(next,s)=>next&&s&&promptKey(next)===token&&idleOutputs(next,s,cmd.startsWith('batch image '));
+  if(!canProceed(m,slave()))return;
+  dialog('Xác nhận bước trên thiết bị thật','<p>'+text+'</p><small>Bước tiếp theo có thể bật bơm, van hoặc camera.</small>','Xác nhận',()=>{
+   execute([cmd],(next,s)=>canProceed(next,s)?'':'Bước hoặc trạng thái đã thay đổi. Kiểm tra lại.',
+    'EITEK đã nhận xác nhận của bạn.',()=>{if(cmd.startsWith('batch image '))clearPhoto()});
+  },'Tôi đã thực hiện và kiểm tra đúng bước này.');
+ }
+ function askReset(){
+  const m=master(),cmd=resetCmd(m),token=promptKey(m),wash=cmd==='clean reset';
+  if(!cmd)return;
+  dialog(wash?'Kết thúc rửa':'Kết thúc mẻ','<p>Bo sẽ xóa thông số '+(wash?'rửa':'đo')+' trong RAM. Trạng thái ly cần rửa vẫn được giữ.</p>',
+   'Kết thúc',()=>execute([cmd],(next,s)=>token===promptKey(next)&&cmd===resetCmd(next)&&idleOutputs(next,s)?'':'Kiểm tra lại trạng thái trạm.',
+    'Đã kết thúc. Nạp lại thông số trước lượt kế tiếp.',()=>{if(wash)washLoaded=false;else loaded=0;clearPhoto()}),
+   'Tải đã dừng, tôi đã kiểm tra trạm và xử lý sự cố nếu có.');
+ }
+ function saveHours(){
+  times.sort();
+  try{localStorage.setItem(key,JSON.stringify(times))}catch{event('Chỉ lưu giờ đến khi đóng trang.','warn')}
+  renderHours();paintRun();
+ }
+ function renderHours(){
+  $('runHours').replaceChildren();
+  for(const t of times){
+   const button=document.createElement('button');
+   button.textContent=t+' ×';button.title='Xóa giờ '+t;
+   button.onclick=()=>{if(!armed&&!busy){times=times.filter(h=>h!==t);saveHours()}};
+   $('runHours').append(button);
+  }
+ }
+ function enableSchedule(){
+  if(armed){disarm('Không tự bắt đầu mẻ mới. Mẻ hiện tại vẫn tiếp tục.');paintRun();return}
+  if(!times.length||blocked(7))return;
+  const draft=times.join(' · ');
+  dialog('Bật lịch đo cả 3 chất','<p>Hằng ngày lúc '+draft+' theo giờ Việt Nam. Chỉ tab này chạy lịch. Mỗi lượt vẫn chờ bạn xác nhận từng bước.</p>',
+   'Bật hẹn giờ',()=>execute([],()=>{},'Đã bật lịch đo 3 chất trên tab này.',()=>{
+    const why=blocked(7);
+    if(why||draft!==times.join(' · ')||document.hidden||view!=='schedule')throw Error(why||'Hãy kiểm tra lại lịch.');
+    lastTick=Date.now();slot=nextDue(lastTick);armed=true;
+   }),'Tôi đã kiểm tra trạm, sẽ giám sát trực tiếp và có thể ngắt nguồn tải.');
+ }
+ function timerTick(){
+  if(!armed)return;
+  const ms=Date.now(),m=master(),s=slave();
+  if(!m||!s||s.estop||m.b.state===3||m.c.step==='fault'||ms<lastTick){
+   disarm('Mất trạng thái, lỗi trạm hoặc đồng hồ thay đổi.');return;
+  }
+  const gap=ms-lastTick;lastTick=ms;
+  if(ms<slot)return;
+  const due=slot;
+  slot=nextDue(ms); // Consume once, before any asynchronous read. Never replay missed starts.
+  const reject=()=>!armed||view!=='schedule'||document.hidden||!document.hasFocus()||$('dlg').open||gap>2500||
+   Date.now()<due||Date.now()-due>3000?'Tab không sẵn sàng hoặc đã qua giờ.':blocked(7);
+  const why=busy||stopping?'Đang xử lý lệnh.':reject();
+  if(why){event('Bỏ qua '+fmtDue(due)+'. '+why,'warn');return}
+  execute(['batch start scheduled'],reject,'Đã bắt đầu theo lịch. Chờ xác nhận từng bước.',clearPhoto);
+ }
+ function refreshPorts(){
+  for(const role of roles){
+   const p=io[role];
+   if(!p||p.closing||p.probe||now()<p.next||busy||stopping)continue;
+   // After an interrupted session, don't renew supervision of an active job.
+   // The STOP button can still request fresh snapshots from both ports.
+   if(role==='master'&&paused&&runningJob(p.value))continue;
+   // Poll on the fourth 200 ms tick, allowing for small timer jitter.
+   p.next=now()+750;
+   probe(p).then(()=>{if(!busy&&!stopping)paintRun()}).catch(e=>{
+    if(io[role]!==p||p.closing)return;
+    if(p.value&&!paused){
+     const active=outputInUse();
+     invalidate(e.message);
+     if(active)send(io.master,'stop').catch(()=>{});
+    }else if(!p.warned)event(e.message+' Cần đúng bản USB test.','warn');
+    p.warned=true;p.value=null;
+   });
+  }
+ }
+ function showRows(id,items){
+  const rows=items.map(([label,result,ok])=>{
+   const row=document.createElement('div'),a=document.createElement(id==='runTrack'?'b':'span'),b=document.createElement(id==='runTrack'?'small':'b');
+   a.textContent=label;b.textContent=result;if(ok)b.className='pass';row.append(a,b);return row;
+  });
+  $(id).replaceChildren(...rows);
+ }
+ function showNeeds(m,s,sel,why,missing,profileOk){
+  const reasons=[];
+  if(m&&s&&!runningJob(m)&&why){
+   if(m.c.step==='fault'){
+    reasons.push('Lượt rửa bị gián đoạn. Kiểm tra tải và chọn Kết thúc rửa. Ly chưa được xác minh sạch.');
+   }else if(resetCmd(m)){
+    reasons.push('Kiểm tra trạm rồi chọn '+$('runReset').textContent+'.');
+   }else if(blocked(sel,'load')){
+    reasons.push(why);
+   }else{
+    if(m.c.dirty_mask!==0||m.v.dirty_mask!=='0'){
+     reasons.push((m.wash&&washLoaded?'Chọn Rửa cả 3 ly':'Nạp thông số rửa rồi chọn Rửa cả 3 ly')+
+      '. Chờ ngâm 60 giây, xả xong và xác nhận lần lượt từng ly. Nạp thông số chưa làm sạch ly.');
+    }
+    if(dropsMode()&&(!s.drops||m.dropMask===undefined)){
+     reasons.push('Cần firmware hỗ trợ giọt trên cả hai bo.');
+    }else if(missing.length){
+     reasons.push('Cần hiệu chỉnh '+missing.map(i=>'CH'+i).join(', ')+' và lưu vào COM8. Mở mục Hiệu chỉnh 7 bơm ngay trên trang này.');
+    }else if(activeCal(s)!==activeRemote(m)){
+     reasons.push('Hai bo đang báo khác nhau về hiệu chỉnh bơm. Đợi đồng bộ.');
+    }else if(dropIssue(sel,m,s)){
+     reasons.push(dropIssue(sel,m,s));
+    }
+    if(!profileOk)reasons.push('Nạp thông số đo cho '+selectedNames(sel)+'.');
+    if(!reasons.length)reasons.push(why);
+   }
+  }
+  const signature=JSON.stringify(reasons);
+  if(signature!==needsKey){
+   needsKey=signature;
+   $('runNeeds').hidden=!reasons.length;
+   $('runNeedsTitle').textContent='Chưa thể đo · '+reasons.length+' việc cần làm';
+   $('runNeedsList').replaceChildren(...reasons.map(text=>{
+    const li=document.createElement('li');li.textContent=text;return li;
+   }));
+  }
+  return reasons.length;
+ }
+ function showSoak(c){
+  const soaking=c?.step==='settle';
+  $('runSoak').hidden=!soaking;
+  if(!soaking){soakSince=null;return}
+  if(soakSince===null)soakSince=now();
+  const elapsed=Math.min(60,Math.floor((now()-soakSince)/1000));
+  if($('runSoakBar').value!==elapsed||!$('runSoakLabel').textContent){
+   $('runSoakBar').value=elapsed;
+   $('runSoakLabel').textContent=elapsed===60?'Chờ EITEK báo lượt hai':'Đang ngâm · Còn khoảng '+(60-elapsed)+' giây';
+  }
+ }
+ let lastPaint='';
+ function paintRun(){
+  if(view==='devices')return;
+  const m=master(),s=slave(),v=m?.v,b=m?.b,c=m?.c,sel=activeMask(),active=runningJob(m);
+  const n=Number(!!m)+Number(!!s),locked=busy||stopping||!!opening||pumpHeld();
+  const why=blocked(sel),canEdit=!locked&&!active&&(!armed||!!blocked(7));
+  paintDoses(sel,s,canEdit);
+  if(active)$('pumpSetup').open=false;
+  paintPump();
+  const prompt=currentPrompt(m),reset=resetCmd(m),ms=Date.now(),next=slot||nextDue(ms);
+  $('runClock').textContent=vn(ms).slice(11,19);
+  $('runNext').textContent=next?(armed?'Lượt kế tiếp · ':'Dự kiến · ')+fmtDue(next):'Thêm ít nhất một giờ để đặt lịch.';
+  $('runUsb').textContent=n+'/2 USB';
+  $('runStop').disabled=stopping||(!io.master&&!armed);
+  $('runStart').disabled=locked||armed||!!why;
+  $('runStart').textContent=sel===7?'Bắt đầu mẻ 3 chất':'Bắt đầu đo '+names[ids(sel)[0]];
+  $('runArmed').textContent=armed?'Đã bật':'Đang tắt';
+  $('runEnable').textContent=armed?'Tắt hẹn giờ':'Bật hẹn giờ';
+  $('runEnable').disabled=!armed&&(!times.length||locked||!!blocked(7));
+  $('runTime').disabled=locked||armed;
+  $('runAdd').disabled=locked||armed||times.length>=8;
+  for(const el of $('runHours').children)el.disabled=locked||armed;
+  for(const el of document.querySelectorAll('.runPick button')){
+   el.setAttribute('aria-pressed',+el.dataset.mask===mask);el.disabled=!canEdit;
+  }
+  for(const role of roles){
+   const btn=portButton(role),p=io[role],text=(p?'Ngắt ':'')+boardName(role);
+   btn.disabled=locked||armed||!!p?.closing||!!(p&&outputInUse());
+   if(btn.textContent!==text)btn.innerHTML=icon('usb')+text;
+   btn.classList.toggle('linked',!!freshPort(p));
+  }
+  for(const el of $('runInputs').querySelectorAll('input'))el.disabled=!canEdit;
+  $('runLoad').disabled=$('runLoadClean').disabled=!canEdit||!!blocked(sel,'load');
+  $('runClean').disabled=!canEdit||!!blocked(7,'wash');
+  $('runSync').hidden=!io.master||!io.slave||active||(!paused&&(!m||m.sync));
+  $('runSync').disabled=locked||!s||v?.link!=='1'||!!s.estop;
+  $('runReset').hidden=!reset;
+  $('runReset').textContent=reset==='clean reset'?'Kết thúc rửa':'Kết thúc mẻ';
+  $('runReset').disabled=locked||paused||!idleOutputs(m,s);
+  $('runConfirm').hidden=!prompt;
+  $('runConfirm').disabled=locked||!prompt||paused||!idleOutputs(m,s,prompt?.[0].startsWith('batch image '));
+  const dirty=c?.dirty_mask,cal=activeCal(s),need=needMask(sel),ok=dosesReady(m,sel);
+  const pendingChannels=Array.from({length:7},(_,j)=>j+1).filter(i=>(need&~cal)&(1<<(i-1)));
+  const count=showNeeds(m,s,sel,why,pendingChannels,ok);
+  showSoak(c);
+  const state=!m?'':c.step!=='idle'?washes[c.step]:['Chờ','Đang đo','Mẻ đã xong','Lỗi mẻ'][b.state];
+  const label=paused?'Cần kiểm tra':active||reset?state:n===2?(count?'Còn '+count+' điều kiện để đo':'Sẵn sàng'):io.master||io.slave?'Chờ hai bo':'Chưa kết nối';
+  if($('runState').textContent!==label){
+   $('runState').textContent=label;
+   $('runState').className='tag '+(paused||count?'warn':n===2?'ok':'');
+  }
+  const outputs=active?Array.from({length:8},(_,i)=>i+1).filter(i=>Number(v.relay_mask)&(1<<(i-1))).map(i=>'Y'+i):[];
+  if(active&&v.slave_ch!=='0')outputs.push('CH'+v.slave_ch);
+  $('runLast').textContent=active?outputs.join(' · ')||'Đang theo dõi':'USB trực tiếp';
+  $('runCycle').textContent=c?.cycle?'Lượt '+c.cycle+'/2':b?.batch_id?'Mẻ '+b.batch_id.slice(-6):'';
+  const hint=paused?'Kiểm tra tải và đồng bộ lại bằng DỪNG.':prompt?prompt[1]:active?(
+   b.work===2?'Đang nhận ảnh qua COM8. Chờ ảnh đúng ly trước khi xác nhận.':
+   b.work===4?'Y7 đang xả tổng.':(c.step==='idle'?'Chờ bước tiếp theo từ EITEK.':state+'.')):
+   reset?'Kiểm tra trạm rồi chọn kết thúc. Lưu ý phải nạp lại thông số đã đặt lại.':why||'Đủ điều kiện sơ bộ. EITEK sẽ kiểm tra lại trước khi bắt đầu.';
+  if(hint!==previousState){
+   previousState=hint;note('runPrompt',hint,prompt?'warn':active?'':why?'warn':'ok');
+   if(prompt)event(prompt[1]);
+  }
+  const rows=[
+   ['ESP-NOW',!m?'Chờ COM11':v.link!=='1'?'Mất liên kết':m.sync?'Đã đồng bộ':'Cần đồng bộ STOP',m?.sync],
+   ['Đầu ra',!s?'Chờ COM8':s.estop?'Dừng khẩn cấp':s.ch?'Đang chạy CH'+s.ch:!s.off?'Kiểm tra GPIO':idleOutputs(m,s,true)?'Hai bo báo nghỉ':'Đang kiểm tra',idleOutputs(m,s,true)],
+   ['Ly cần rửa',!m?'—':dirty?selectedNames(dirty):'Không có',dirty===0],
+   ['Hiệu chỉnh bơm',!s?'—':pendingChannels.length?'Thiếu CH '+pendingChannels.join(', '):'Đủ kênh đã chọn',s&&!pendingChannels.length],
+   ['Thông số đo',ok?'Đã nạp':'Chưa nạp đủ',ok],
+   ['Thông số rửa',m?.wash&&washLoaded?'Đã nạp':'Chưa nạp',m?.wash&&washLoaded]
+  ];
+  const track=ids(7).map(i=>{
+   let step='Chờ';
+   if(c&&c.step!=='idle')step=(c.verified_mask&bits[i])?'Đã xác minh':c.step==='verify'&&c.vial!==i?'Chờ kiểm tra':state;
+   else if(!((b?.mask||sel)&bits[i]))step='Không đo';
+   else if(b?.route_pending===i)step='Chờ kiểm tra ly';
+   else if(b?.imaged&bits[i]&&!(b.drained&bits[i]))step='Đã nhận ảnh';
+   else if(b)step=steps[b[codes[i]]]||'Chờ';
+   return [names[i],step];
+  });
+  const signature=JSON.stringify([rows,track]);
+  if(lastPaint!==signature){lastPaint=signature;showRows('runChecks',rows);showRows('runTrack',track)}
+ }
+
+ function setView(next){
+  if(!['devices','manual','schedule'].includes(next)||busy||opening||stopping||pumpHeld()||deviceOpening())return;
+  if(next!=='devices'&&portSession){
+   dialog('Đang thử thiết bị','<p>Ngắt USB hoặc kết thúc mô phỏng ở mục Thử thiết bị trước khi chuyển sang chạy mẻ thật.</p>');return;
+  }
+  if(armed&&next!=='schedule'){event('Tắt hẹn giờ trước khi đổi chế độ.','warn');return}
+  if(next==='devices'&&(io.master||io.slave)){
+   event('Để thử thiết bị riêng, hãy kết thúc quy trình, cách ly tải rồi ngắt hai cổng ở đây.','warn');return;
+  }
+  view=next;
+  for(const btn of document.querySelectorAll('.benchNav button'))btn.setAttribute('aria-pressed',btn.dataset.view===view);
+  $('deviceView').hidden=document.querySelector('header .toolbar').hidden=view!=='devices';
+  $('workflow').hidden=$('workflowTools').hidden=view==='devices';
+  $('runManual').hidden=view!=='manual';$('runTimer').hidden=view!=='schedule';
+  $('runStart').hidden=view!=='manual';
+  if(view!=='devices')paintRun();else paint();
+ }
+ document.querySelectorAll('.benchNav button').forEach(el=>el.onclick=()=>setView(el.dataset.view));
+ document.querySelectorAll('.runPick button').forEach(el=>el.onclick=()=>{
+  mask=+el.dataset.mask;
+  const channels=pumpIds(mask);
+  if(!channels.includes(pumpChannel))showPump(channels[0]);
+  paintRun();
+ });
+ $('runMaster').onclick=()=>choose('master');$('runSlave').onclick=()=>choose('slave');
+ $('runStart').onclick=()=>askStart(false);$('runClean').onclick=()=>askStart(true);
+ $('runStop').onclick=$('runSync').onclick=halt;
+ $('runLoad').onclick=()=>loadProfiles(false);$('runLoadClean').onclick=()=>loadProfiles(true);
+ $('runConfirm').onclick=askStep;$('runReset').onclick=askReset;
+ $('runAdd').onclick=()=>{
+  const time=$('runTime').value;
+  if(armed||busy||times.length>=8)return;
+  if(!validTime(time)||times.includes(time)){event('Chọn một giờ hợp lệ, chưa có trong lịch.','warn');return}
+  times.push(time);$('runTime').value='';saveHours();
+ };
+ $('runEnable').onclick=enableSchedule;
+ window.addEventListener('beforeunload',e=>{
+  if(armed||busy||stopping||outputInUse()){e.preventDefault();e.returnValue=''}
+ });
+ window.addEventListener('pagehide',()=>{
+  ++epoch;disarm('Trang đã đóng.');
+  if(io.master&&(busy||outputInUse()))send(io.master,'stop').catch(()=>{});
+ });
+ function outputInUse(){
+  const m=io.master?.value,s=io.slave?.value;
+  return runningJob(m)||pumpHeld()||m?.v.armed==='1'||!!s?.armed||!!s?.ch;
+ }
+ // Calibration shares the serial readers, STOP priority and live snapshots with batches.
+ let pumpChannel=1,volumeTable=null,calReply=null,pulseUntil=0;
+ const pumpHeld=()=>now()<pulseUntil;
+ const sameCal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const channelAssay=i=>i<3?1:i<6?2:3;
+ const pumpDrafts=new Map();
+ const pumpKey=()=>$('runDoseUnit').value+'-'+pumpChannel;
+ const pumpField=k=>$('pc_'+k);
+ const trialNames={lo:'Ngắn',hi:'Dài',check:'Kiểm tra'};
+ const trialKeys=['lo','lo1','lo2','lo3','hi','hi1','hi2','hi3','check','measured'];
+ const pumpUnit=()=>dropsMode()?'giọt':'mL';
+ const displayAmount=v=>dropsMode()?v+' giọt':(v/1000).toLocaleString('vi-VN',{maximumFractionDigits:3})+' mL';
+ const pumpRecords=()=>dropsMode()?slave()?.drops:volumeTable?.rows;
+ const trialMs=key=>{
+  const raw=pumpField(key).value;
+  return /^\d+$/.test(raw)&&+raw>=250&&+raw<=10000?+raw:0;
+ };
+ function pumpMsg(text,kind=''){
+  note('pumpNotice',text,kind);
+  if(text)event(text);
+ }
+ function pumpValues(){
+  const raw={};for(const k of trialKeys)raw[k]=pumpField(k).value.trim();
+  return raw;
+ }
+ function showPump(i){
+  pumpChannel=i;
+  const draft=pumpDrafts.get(pumpKey())||{};
+  $('pumpTitle').textContent='CH'+i+' · '+names[channelAssay(i)]+' · '+(dropsMode()?'Đếm giọt':'Đo thể tích');
+  $('pumpHow').textContent='Thời gian 250–10.000 ms. Hai mốc cách nhau ít nhất 500 ms. '+(dropsMode()?'Nhập số giọt nguyên. Chọn hai mốc bao quanh liều cần thử.':'Nhập thể tích mỗi lần bằng mL, tối đa 3 chữ số thập phân.');
+  $('pumpSave').textContent='Ghi CH'+i+' vào COM8';
+  for(const btn of $('pumpTabs').children)btn.setAttribute('aria-pressed',+btn.dataset.pump===i);
+  const grid=$('pumpTable');grid.replaceChildren();
+  for(const label of ['Mốc','ms','Lần 1','Lần 2','Lần 3','Xung']){
+   const item=document.createElement('small');item.textContent=label;grid.append(item);
+  }
+  for(const [key,title] of Object.entries(trialNames)){
+   const name=document.createElement('b');name.textContent=title;grid.append(name);
+   const fields=key==='check'?[key,'measured']:[key,key+'1',key+'2',key+'3'];
+   fields.forEach((field,j)=>{
+    const el=document.createElement('input'),unit=j?pumpUnit():'ms';
+    Object.assign(el,{id:'pc_'+field,type:'text',inputMode:unit==='mL'?'decimal':'numeric',maxLength:8,
+     value:draft[field]||'',autocomplete:'off',placeholder:unit});
+    el.setAttribute('aria-label','CH'+i+' · '+title+(j?' · Lần '+j:'')+' · '+unit);
+    if(field==='measured')el.className='checkCount';
+    el.oninput=()=>{pumpDrafts.set(pumpKey(),pumpValues());paintPump()};
+    grid.append(el);
+   });
+   const btn=document.createElement('button');btn.id='try_'+key;btn.textContent='Thử';
+   btn.setAttribute('aria-label','Thử CH'+i+' · '+title);
+   btn.onclick=()=>confirmPulse(key);grid.append(btn);
+  }
+  note('pumpNotice');paintPump();
+ }
+ function pumpFit(){
+  const raw=pumpValues(),lo=trialMs('lo'),hi=trialMs('hi'),check=trialMs('check');
+  const incomplete='Điền thời gian và số đo thực tế để tính hiệu chỉnh.';
+  if(!raw.lo||!raw.hi)return {message:incomplete};
+  if(!lo||!hi||hi-lo<500)return {message:'Hai mốc phải từ 250 đến 10.000 ms và cách nhau ít nhất 500 ms.',bad:true};
+  if(raw.check&&(check<=lo||check>=hi))return {message:'Thời gian kiểm tra phải nằm giữa hai mốc.',bad:true};
+  const measured={};
+  for(const k of ['lo1','lo2','lo3','hi1','hi2','hi3','measured']){
+   if(!raw[k])return {message:incomplete};
+   const valid=dropsMode()?/^\d+$/.test(raw[k]):/^\d+(?:[.,]\d{1,3})?$/.test(raw[k]);
+   const amount=dropsMode()?Number(raw[k]):Math.round(Number(raw[k].replace(',','.'))*1000);
+   if(!valid||!Number.isInteger(amount)||amount<1||amount>65535)return {message:dropsMode()?'Số giọt phải là số nguyên dương, tối đa 65.535.':'Nhập từ 0,001 đến 65,535 mL.',bad:true};
+   measured[k]=amount;
+  }
+  if(!check)return {message:incomplete};
+  const mean=a=>{
+   const sum=a[0]+a[1]+a[2];
+   return (Math.max(...a)-Math.min(...a))*300<=sum*5?Math.floor((sum+1)/3):0;
+  };
+  const a=[measured.lo1,measured.lo2,measured.lo3],b=[measured.hi1,measured.hi2,measured.hi3];
+  const x=mean(a),y=mean(b),z=measured.measured;
+  if(!x||!y)return {message:'Mốc '+(!x?'ngắn':'dài')+' phân tán trên 5%. Đo lại mốc này.',bad:true};
+  if(y<=x)return {message:'Số đo trung bình mốc dài phải cao hơn mốc ngắn.',bad:true};
+  const pred=x+(check-lo)*(y-x)/(hi-lo),expected=dropsMode()?pred:Math.round(pred);
+  const error=Math.abs(expected-z)*100/expected;
+  if(error>5+1e-9||(dropsMode()&&(z<=x||z>=y)))return {message:'Kiểm tra giữa hai mốc chưa đạt. Sai số '+error.toFixed(2)+'%. Đo lại trước khi ghi.',bad:true};
+  const values=[lo,x,hi,y,check,z],fit=[pumpChannel,lo,...a,hi,...b],verify=[pumpChannel,check,z];
+  const commands=dropsMode()?['cal drops '+[...fit,check,z].join(' ')]:['cal fit '+fit.join(' '),'cal verify '+verify.join(' ')];
+  const row={verified:true,draft:false,values};
+  const target=dropsMode()?doseCount(pumpChannel):0,ms=dropMs(row,target);
+  const message=displayAmount(x)+' – '+displayAmount(y)+' · Sai số '+error.toFixed(2)+'%'+(target?(ms?' · '+target+' giọt ≈ '+ms+' ms':' · Liều đang nhập ngoài khoảng'):'');
+  return {row,commands,message};
+ }
+ function pumpBlock(){
+  if(armed)return 'Tắt hẹn giờ trước khi hiệu chỉnh.';
+  if(pumpHeld())return 'Đang chờ hết thời gian xung. Kiểm tra tải và dùng DỪNG khi cần.';
+  const m=master(),s=slave(),why=blocked(activeMask(),'load');
+  if(m?.v.armed==='1'||s?.armed)return 'Bo còn báo ARM. Kiểm tra bơm và nhấn DỪNG trước khi thử tiếp.';
+  if(why)return why;
+  if(!dropsMode()&&volumeTable?.mask!==s.cal)return 'Đọc 7 kênh để kiểm tra dữ liệu thể tích trên COM8.';
+  if(s.cal!==Number(m.v.cal_mask))return 'Chờ hai bo đồng bộ dữ liệu thể tích.';
+  if(dropsMode()&&(!s.drops||dropsMask(s)!==m.dropMask))return 'Chờ hai bo đồng bộ hiệu chỉnh giọt.';
+  return '';
+ }
+ let lastPumpResult='';
+ function paintPump(){
+  if(!pumpField('lo'))return;
+  const m=master(),s=slave(),records=pumpRecords(),row=records?.[pumpChannel-1];
+  const freeze=busy||stopping||!!opening||armed||runningJob(m)||pumpHeld();
+  const why=pumpBlock(),fit=pumpFit();
+  const setText=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value};
+  setText('pumpCount',records?records.filter(r=>r.verified).length+'/7 đã lưu · '+pumpUnit():s?'Đọc 7 kênh':'Chờ COM8');
+  for(const btn of $('pumpTabs').children){
+   const r=records?.[+btn.dataset.pump-1];
+   btn.disabled=freeze;btn.classList.toggle('saved',!!r?.verified);
+   btn.title=r?.verified?'Đã xác minh trên COM8':r?'Chưa hiệu chỉnh':'Chưa đọc';
+  }
+  setText('pumpRecord',row?.verified?'COM8 · '+[0,2,4].map(j=>row.values[j]+' ms → '+displayAmount(row.values[j+1])).join('   /   '):
+   row?'CH'+pumpChannel+' chưa lưu hiệu chỉnh theo '+pumpUnit()+'.':s?'Nhấn Đọc 7 kênh để xem dữ liệu đã lưu.':'Dùng chung COM11 và COM8 với quy trình. Kết nối hai cổng ở trên.');
+  const result=JSON.stringify([fit.message,fit.bad]);
+  if(result!==lastPumpResult){lastPumpResult=result;note('pumpResult',fit.message,fit.row?'ok':fit.bad?'warn':'')}
+  const identical=!!fit.row&&sameCal(fit.row,row);
+  $('pumpSave').disabled=freeze||!!why||!fit.row||!row||identical;
+  $('pumpRead').disabled=freeze||!m||!s||!idleOutputs(m,s,true);
+  $('pumpClear').disabled=freeze;
+  for(const field of trialKeys)pumpField(field).disabled=freeze;
+  for(const key of Object.keys(trialNames))$('try_'+key).disabled=freeze||!!why||!trialMs(key);
+  setText('pumpGuard',why||(identical?'Số đo trùng với dữ liệu trên COM8.':!row?'Đọc 7 kênh trước khi ghi.':''));
+  $('showPumpSetup').disabled=freeze;
+ }
+
+ // Each request has one reader and one matching response. STOP cancels all follow-up writes.
+ function pumpRequest(port,cmd){
+  const pulse=port===io.master&&/^calpulse [1-7] \d{3,5}$/.test(cmd);
+  const read=cmd==='cal list';
+  if(!busy||!port||pending||calReply||(!pulse&&(port!==io.slave||(!read&&
+      !/^cal (?:fit [1-7](?: [1-9]\d{0,4}){8}|verify [1-7](?: [1-9]\d{0,4}){2}|drops [1-7](?: [1-9]\d{0,4}){10})$/.test(cmd)))))
+    throw Error('Yêu cầu hiệu chỉnh không hợp lệ.');
+  return new Promise((resolve,reject)=>{
+   const rows=[],drops=[];let mask=null;
+   const reply=calReply={port,fail:reason=>finish(null,reason),receive};
+   const timer=setTimeout(()=>reply.fail('Không có phản hồi hiệu chỉnh. Không tự gửi lại.'),2700);
+   function finish(data,reason){
+    if(calReply!==reply)return;
+    clearTimeout(timer);calReply=null;
+    if(reason)reject(Error(reason));else resolve(data);
+   }
+   function receive(line){
+    if(/^(?:SERVICE REJECT|CAL ERROR)/.test(line)){reply.fail('Bo từ chối. '+line);return true}
+    if(pulse){
+     if(line!=='SERVICE PULSE ACCEPTED not measured')return false;
+     finish(true);return true;
+    }
+    if(!/^(?:DROP |CAL )/.test(line))return false;
+    const bad=()=>{reply.fail('Dữ liệu hiệu chỉnh COM8 không khớp. Hãy đọc lại.');return true};
+    if(!read){
+     const expected=cmd.startsWith('cal drops ')?'CAL DROPS VERIFIED':cmd.startsWith('cal fit ')?'CAL FITTED verify_required':'CAL VERIFIED';
+     if(line!==expected)return bad();
+     finish(true);return true;
+    }
+    if(line.startsWith('DROP '))return mask===null&&readDropRow(drops,line)||bad();
+    if(mask===null){
+     const head=/^CAL mask=(0x[0-7][0-9a-f]) storage=ready$/i.exec(line);
+     if(!head||(drops.length&&drops.length!==7))return bad();
+     mask=Number(head[1]);return true;
+    }
+    const v=/^CAL CH([1-7]) (verified|unverified) lo_ms=(\d{1,5}) lo_ul=(\d{1,5}) hi_ms=(\d{1,5}) hi_ul=(\d{1,5}) check_ms=(\d{1,5}) check_ul=(\d{1,5}) draft=([01])$/.exec(line);
+    if(!v||Number(v[1])!==rows.length+1)return bad();
+    const verified=v[2]==='verified',draft=v[9]==='1',values=v.slice(3,9).map(Number);
+    if(verified!==!!(mask&(1<<rows.length))||(verified&&draft))return bad();
+    if(verified){
+     const [a,x,b,y,c,z]=values,expected=x+Math.round((c-a)*(y-x)/(b-a));
+     if(a<250||b>10000||b-a<500||c<=a||c>=b||!x||y<=x||y>65535||!z||z>65535||Math.abs(expected-z)*100>expected*5)return bad();
+    }
+    rows.push({verified,draft,values});
+    if(rows.length===7)finish({rows,drops,mask});
+    return true;
+   }
+   send(port,cmd).catch(()=>reply.fail('Không gửi được lệnh hiệu chỉnh.'));
+  });
+ }
+ async function pumpAction(kind,plan){
+  const m=master(),s=slave(),pulse=kind==='pulse',write=kind==='save';
+  if(!m||!s||busy||stopping||armed||opening||pumpHeld()||runningJob(m))return;
+  const ticket=epoch,channel=pumpChannel,byDrop=dropsMode(),boot=m.boot;
+  const guard=()=>{
+   if(ticket!==epoch||stopping||armed||pumpChannel!==channel||byDrop!==dropsMode()||!master()||!slave()||master().boot!==boot||runningJob(master()))
+    throw Error('Phiên USB hoặc kênh đã thay đổi.');
+   if(kind==='read'){
+    if(!idleOutputs(master(),slave(),true))throw Error('Chờ hai bo về trạng thái nghỉ.');
+   }else{
+    const reason=pumpBlock();if(reason)throw Error(reason);
+   }
+  };
+  let sentPulse=false,wrote=false;
+  busy=true;paintRun();note('pumpNotice','Đang kiểm tra hai bo…');
+  try{
+   await freshPair();guard();
+   if(pulse){
+    if(trialMs(plan.key)!==plan.ms||plan.channel!==channel)throw Error('Thời gian hoặc kênh đã đổi.');
+    sentPulse=true;pulseUntil=now()+plan.ms+300;
+    await pumpRequest(io.master,'calpulse '+channel+' '+plan.ms);
+    if(ticket!==epoch)return;
+    pulseUntil=now()+plan.ms+250;
+    pumpMsg('EITEK đã nhận xung CH'+channel+' · '+plan.ms+' ms. Quan sát dòng nước và xác minh bơm đã dừng. Nhấn DỪNG nếu bo vẫn báo ARM.','warn');
+    return;
+   }
+   const before=await pumpRequest(io.slave,'cal list');guard();
+   if(before.mask!==slave().cal||!sameCal(before.drops,slave().drops||[]))throw Error('Dữ liệu COM8 đã đổi. Đọc lại trước khi tiếp tục.');
+   if(!write){
+    volumeTable=before;pumpMsg('Đã đọc đủ 7 kênh từ COM8.','ok');return;
+   }
+   const index=channel-1,previous=byDrop?before.drops:before.rows;
+   if(!sameCal(plan.initial,previous[index])||!sameCal(plan.commands,pumpFit().commands))
+    throw Error('Số đo hoặc dữ liệu trên bo đã thay đổi. Hãy kiểm tra lại.');
+   const expected=previous.slice();expected[index]=plan.row;
+   loaded&=~bits[channelAssay(channel)];
+   for(const cmd of plan.commands){
+    guard();wrote=true;await pumpRequest(io.slave,cmd);
+   }
+   guard();
+   const after=await pumpRequest(io.slave,'cal list');
+   if(ticket!==epoch)return;
+   if(!sameCal(after.rows,byDrop?before.rows:expected)||!sameCal(after.drops,byDrop?expected:before.drops)||
+      after.mask!==(byDrop?before.mask:before.mask|(1<<index)))throw Error('Bảng đọc lại không khớp.');
+   await freshPair();
+   if(ticket!==epoch)return;
+   if(after.mask!==slave()?.cal||!sameCal(after.drops,slave()?.drops||[]))throw Error('Không xác minh được dữ liệu sau ghi.');
+   volumeTable=after;
+   pumpMsg('Đã ghi và đọc lại CH'+channel+' trên COM8. Sáu kênh còn lại giữ nguyên.','ok');
+  }catch(e){
+   if(ticket!==epoch)return;
+   if(sentPulse){
+    invalidate('Chưa xác nhận xung. '+e.message);
+    send(io.master,'stop').catch(()=>{});
+    note('pumpNotice','Kiểm tra tải trực tiếp. Chưa xác nhận bơm đã dừng.','bad');
+   }else{
+    volumeTable=null;
+    pumpMsg((wrote?'Chưa xác minh được lần ghi. Hãy đọc lại 7 kênh. ':'')+e.message,'bad');
+   }
+  }finally{busy=false;paintRun()}
+ }
+ function confirmPulse(key){
+  const channel=pumpChannel,ms=trialMs(key),ticket=epoch;
+  if(!ms||pumpBlock()||busy||stopping)return;
+  dialog('Thử CH'+channel+' · '+trialNames[key],
+   '<p>Chỉ gửi một xung '+ms+' ms ('+(ms/1000).toLocaleString('vi-VN')+' giây) qua EITEK. Dùng nước sạch. Sau thử, cả 3 ly cần rửa.</p>'+
+   '<p>COM8 kích LOW, nghỉ HIGH. Mức IN nào đã được xác minh tắt cả 7 ngõ MOSFET khi tháo bơm?</p>'+
+   '<select aria-label="Mức IN đã xác minh" id="pumpOffLevel"><option value="">Chưa xác minh · Khóa xung</option><option>LOW</option><option>HIGH</option></select>',
+   'Thử một xung',()=>{
+    if(ticket!==epoch||$('pumpOffLevel').value!=='HIGH'||!$('verified').checked)return;
+    pumpAction('pulse',{channel,key,ms});
+   },'Tôi đã kiểm tra đúng kênh, ngắt tải không liên quan, đang giám sát và có thể ngắt nguồn tải trực tiếp.');
+  const validate=()=>$('confirm').disabled=!$('verified').checked||$('pumpOffLevel').value!=='HIGH';
+  $('verified').onchange=$('pumpOffLevel').onchange=validate;
+ }
+ function confirmSave(){
+  const fit=pumpFit(),channel=pumpChannel,initial=pumpRecords()?.[channel-1],ticket=epoch;
+  if(!fit.row||!initial||sameCal(initial,fit.row)||pumpBlock()||busy||stopping)return;
+  const values=fit.row.values,replace=initial.verified||initial.draft;
+  dialog('Ghi CH'+channel+' vào COM8',
+   '<p>'+[0,2,4].map(k=>values[k]+' ms → '+displayAmount(values[k+1])).join('<br>')+'</p>'+
+   (dropsMode()?'<p>Lưu hiệu chỉnh theo giọt. Dữ liệu mL giữ nguyên.</p>':'<p>Ghi mốc thể tích trước rồi xác minh. Nếu bị gián đoạn có thể mất hiệu chỉnh mL cũ.</p>')+
+   (replace?'<label><input type="checkbox" id="pumpReplace">Tôi đồng ý thay thế hiệu chỉnh hiện có của CH'+channel+'.</label>':''),
+   'Ghi và đọc lại',()=>{
+    if(ticket!==epoch||pumpChannel!==channel||(replace&&!$('pumpReplace').checked))return;
+    pumpAction('save',{...fit,initial});
+   },'Tôi đã kiểm tra các số đo thực tế, đúng bơm và đúng đơn vị. Trạm đang nghỉ.');
+  if(replace)$('pumpReplace').onchange=$('verified').onchange=()=>$('confirm').disabled=!$('pumpReplace').checked||!$('verified').checked;
+ }
+ for(let i=1;i<=7;i++){
+  const btn=document.createElement('button');
+  btn.dataset.pump=i;btn.innerHTML='CH'+i+'<small>'+names[channelAssay(i)]+'</small>';
+  btn.onclick=()=>{showPump(i);paintRun()};$('pumpTabs').append(btn);
+ }
+ $('pumpRead').onclick=()=>pumpAction('read');
+ $('pumpSave').onclick=confirmSave;
+ $('pumpClear').onclick=()=>{
+  dialog('Xóa ô nhập CH'+pumpChannel,'<p>Chỉ xóa các số đo đang nhập của kênh và đơn vị này. Dữ liệu trên bo vẫn được giữ.</p>',
+   'Xóa ô nhập',()=>{pumpDrafts.delete(pumpKey());showPump(pumpChannel)});
+ };
+ $('showPumpSetup').onclick=()=>{
+  const channels=pumpIds(activeMask()),rows=pumpRecords();
+  const i=channels.find(ch=>!rows?.[ch-1]?.verified)||channels[0];
+  if(i!==pumpChannel)showPump(i);
+  $('pumpSetup').open=true;
+  $('pumpSetup').scrollIntoView({block:'nearest'});
+ };
+ showPump(1);
+
+ renderHours();
+ if(location.hash==='#no2'){mask=1;$('runSettings').open=true;$('pumpSetup').open=true;setView('manual')}
+ if(['#manual','#schedule'].includes(location.hash))setView(location.hash.slice(1));
+ setInterval(()=>{
+  if(view==='devices')return;
+  timerTick();refreshPorts();paintRun();
+ },200);
+})();
+
+</script>
+</body>
+</html>

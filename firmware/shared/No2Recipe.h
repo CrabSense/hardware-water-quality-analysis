@@ -8,18 +8,28 @@ constexpr uint32_t NO2_REACTION_MS=300000;
 constexpr uint32_t NO2_CONFIRM_MS=120000;
 constexpr uint32_t NO2_IMAGE_MS=60000;
 constexpr uint16_t CHECK_VOLUME_BASE=0x200;
-enum class No2Step:uint8_t{Idle,Source,Sample,ConfirmSample,Reagent1,Mix1,Reagent2,Mix2,Reaction,Image,Drain,TotalDrain,Complete,Fault};
+enum class No2Step:uint8_t{Idle,Sample,ConfirmSample,Reagent1,Mix1,Reagent2,Mix2,Reaction,Image,Drain,TotalDrain,Complete,Fault};
 struct No2Profile {
+    // Legacy SOURCE_MS slot is validated for compatibility but never pulsed.
     uint32_t sourceMs=0,sampleMs=0,r1Ul=0,r2Ul=0,drainMs=0,totalDrainMs=0;
+#if defined(WQ_USB_BENCH)
+    uint32_t drops[2]={};
+#endif
     bool valid()const{
-        return sourceMs>0&&sourceMs<=MAX_PULSE_MS&&sampleMs>0&&sampleMs<=MAX_PULSE_MS
-            &&r1Ul>0&&r1Ul<=CAL_MAX_UL&&r2Ul>0&&r2Ul<=CAL_MAX_UL
+        const bool volumes=r1Ul>0&&r1Ul<=CAL_MAX_UL&&r2Ul>0&&r2Ul<=CAL_MAX_UL;
+        bool doses=volumes;
+#if defined(WQ_USB_BENCH)
+        if(drops[0]||drops[1])
+            doses=!r1Ul&&drops[0]&&drops[0]<=UINT16_MAX&&!r2Ul&&drops[1]&&drops[1]<=UINT16_MAX;
+#endif
+        return sourceMs<=MAX_PULSE_MS&&sampleMs>0&&sampleMs<=MAX_PULSE_MS
+            &&doses
             &&drainMs>0&&drainMs<=MAX_PULSE_MS&&totalDrainMs>0&&totalDrainMs<=MAX_PULSE_MS;
     }
 };
 inline const char* stepName(No2Step s){
     switch(s){
-    case No2Step::Idle:return "idle";case No2Step::Source:return "source";
+    case No2Step::Idle:return "idle";
     case No2Step::Sample:return "sample";case No2Step::ConfirmSample:return "confirm_sample";
     case No2Step::Reagent1:return "reagent1";case No2Step::Mix1:return "mix1";
     case No2Step::Reagent2:return "reagent2";case No2Step::Mix2:return "mix2";
@@ -34,15 +44,14 @@ template<uint32_t ReactionMs> struct TwoLiquidRecipe {
     uint32_t since=0;
     bool active()const{return step!=No2Step::Idle&&step!=No2Step::Complete&&step!=No2Step::Fault;}
     void move(No2Step s,uint32_t now){step=s;since=now;}
-    bool start(const No2Profile& p,uint32_t now){
+    bool start(const No2Profile& p,uint32_t now,bool prefilled=false){
         if(step!=No2Step::Idle||!p.valid())return false;
-        profile=p;move(No2Step::Source,now);return true;
+        profile=p;move(prefilled?No2Step::ConfirmSample:No2Step::Sample,now);return true;
     }
     void fault(uint32_t now){move(No2Step::Fault,now);}
     void reset(uint32_t now){if(!active())move(No2Step::Idle,now);}
     bool completePulse(uint32_t now){
         switch(step){
-        case No2Step::Source:move(No2Step::Sample,now);return true;
         case No2Step::Sample:move(No2Step::ConfirmSample,now);return true;
         case No2Step::Reagent1:move(No2Step::Mix1,now);return true;
         case No2Step::Reagent2:move(No2Step::Mix2,now);return true;
