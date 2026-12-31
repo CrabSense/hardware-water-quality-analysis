@@ -5,7 +5,7 @@ int main(){
     No3Profile p;No3Recipe r;assert(!r.start(p,0));
     p.sourceMs=1000;p.sampleMs=1200;p.r1Ul=350;p.r2Ul=360;p.r3Ul=370;p.drainMs=1000;p.totalDrainMs=1100;
     assert(r.start(p,0));assert(!r.start(p,0));assert(!r.confirm(0));
-    assert(r.completePulse(1000));assert(r.step==No3Step::Sample);
+    assert(r.step==No3Step::Sample);
     assert(r.completePulse(2200));assert(r.confirm(2300));assert(r.step==No3Step::Reagent1);
     assert(r.completePulse(3000));assert(r.confirm(3100));assert(r.step==No3Step::Reagent2);
     assert(r.completePulse(4000));assert(r.confirm(4100));assert(r.step==No3Step::PowderAdd);
@@ -22,5 +22,8 @@ int main(){
     r.move(No3Step::Image,0);assert(!r.imageConfirmed(NO3_IMAGE_MS));
     p.r3Ul=0;assert(!p.valid());p.r3Ul=65536;assert(!p.valid());p.r3Ul=370;p.sampleMs=UINT32_MAX;assert(!p.valid());
     assert(NO3_CAL_MASK==((1u<<2)|(1u<<3)|(1u<<4)));
+    p.sourceMs=0;p.sampleMs=1200;
+    No3Recipe shared;assert(shared.start(p,100,true));assert(shared.step==No3Step::ConfirmSample);
+    assert(!shared.completePulse(101));assert(shared.confirm(102));
     PulseReceipt receipt;receipt.begin(1);receipt.interrupt();receipt.finish(true);assert(receipt.result==3);
 }

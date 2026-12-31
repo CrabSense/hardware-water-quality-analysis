@@ -7,8 +7,7 @@ int main(){
     assert(!r.start(p,0));
     p.sourceMs=1000;p.sampleMs=1200;p.r1Ul=250;p.r2Ul=260;p.drainMs=1000;p.totalDrainMs=1200;
     assert(r.start(p,0));assert(!r.start(p,0));
-    assert(nh3LocalChannel(r.step)==1);assert(!r.confirm(0));
-    assert(r.completePulse(1000));assert(nh3LocalChannel(r.step)==2);
+    assert(nh3LocalChannel(r.step)==2);assert(!r.confirm(0));
     assert(r.completePulse(2200));assert(r.step==Nh3Step::ConfirmSample);
     assert(r.confirm(2300));assert(nh3Pump(r.step)==6);
     assert(r.completePulse(3000));assert(r.step==Nh3Step::Mix1);assert(r.confirm(3100));assert(nh3Pump(r.step)==7);

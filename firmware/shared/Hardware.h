@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include "Bench.h"
+#include "PortMap.h"
 #if defined(WQ_PRODUCTION_CANDIDATE) && __has_include("WaterBenchProduction.local.h")
 #include "WaterBenchProduction.local.h"
 #endif
@@ -44,7 +45,7 @@ static_assert((!WQ_ENABLE_OUTPUTS || (WQ_FLOW_PHYSICAL && WQ_FLOW_HARDWARE_CONFI
 #endif
 namespace wq {
 class Outputs {
-    const uint8_t* pins; uint8_t count; uint8_t current=0;
+    const uint8_t* pins; uint8_t count; uint8_t currentMask=0;
 public:
     Gate gate;
     Outputs(const uint8_t* p,uint8_t n):pins(p),count(n){}
@@ -53,20 +54,46 @@ public:
         for(uint8_t i=0;i<count;++i){digitalWrite(pins[i],!WQ_ACTIVE_LEVEL);pinMode(pins[i],OUTPUT);}
     }
     void apply(){
-        if(WQ_FLOW_SIMULATED){if(current!=gate.channel){current=gate.channel;benchConsole.printf("FLOW SIM OUTPUT ch=%u\n",unsigned(current));}return;}
+        const uint8_t next=gate.outputMask();
+        if(currentMask==next)return;
+        if(WQ_FLOW_SIMULATED){
+            currentMask=next;
+            benchConsole.printf("FLOW SIM OUTPUT ch=%u\n",unsigned(gate.channel));
+            return;
+        }
         if(!WQ_ENABLE_OUTPUTS)return;
-        if(current==gate.channel)return;
-        for(uint8_t i=0;i<count;++i)digitalWrite(pins[i],!WQ_ACTIVE_LEVEL);
-        current=gate.channel;
-        if(current)digitalWrite(pins[current-1],WQ_ACTIVE_LEVEL);
+        // Apply only changes. Stop Y6 before closing valves and open Y3–Y5
+        // before starting Y6. A valve left open must never flicker between phases.
+        const uint8_t changed=currentMask^next;
+        for(uint8_t i=count;i>0;--i)
+            if((changed&currentMask)&(1u<<(i-1)))digitalWrite(pins[i-1],!WQ_ACTIVE_LEVEL);
+        for(uint8_t i=0;i<count;++i)
+            if((changed&next)&(1u<<i))digitalWrite(pins[i],WQ_ACTIVE_LEVEL);
+        currentMask=next;
     }
     bool arm(uint32_t now){if(!WQ_CONTROL_AVAILABLE)return false;gate.arm(now);apply();return true;}
     bool pulse(uint8_t ch,uint16_t ms,uint8_t limit,uint32_t now){if(!WQ_CONTROL_AVAILABLE||ch>count)return false;
 #if WQ_ESPNOW_FLOW
-        if(ch==(WQ_ESPNOW_MASTER?6:8))return false;
+        if(!(WQ_ESPNOW_MASTER?relayAssigned(ch):pumpAssigned(ch)))return false;
 #endif
         bool ok=gate.pulse(ch,ms,limit,now);apply();return ok;}
-    bool prime(uint8_t ch,uint16_t ms,uint32_t now){if(!WQ_ENABLE_OUTPUTS||ch>count)return false;bool ok=gate.prime(ch,ms,now);apply();return ok;}
+    bool rinse(uint32_t fill,uint32_t y3,uint32_t y4,uint32_t y5,uint32_t now){
+#if WQ_ESPNOW_FLOW && WQ_ESPNOW_MASTER
+        if(!WQ_CONTROL_AVAILABLE||count<RINSE_RELAY)return false;
+        bool ok=gate.rinse(fill,y3,y4,y5,now);apply();return ok;
+#else
+        (void)fill;(void)y3;(void)y4;(void)y5;(void)now;return false;
+#endif
+    }
+    bool prime(uint8_t ch,uint16_t ms,uint32_t now){
+#if WQ_ESPNOW_FLOW && WQ_ESPNOW_MASTER
+        // Priming belongs exclusively to the slave dosing bank.
+        (void)ch;(void)ms;(void)now;return false;
+#else
+        if(!WQ_ENABLE_OUTPUTS||ch>count||!pumpAssigned(ch))return false;
+        bool ok=gate.prime(ch,ms,now);apply();return ok;
+#endif
+    }
     void stop(){gate.disarm();apply();}
     void tick(uint32_t now){gate.tick(now);apply();}
 };

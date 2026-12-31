@@ -13,6 +13,9 @@
 #ifndef WQ_ENABLE_CAL_PULSE
 #define WQ_ENABLE_CAL_PULSE 0
 #endif
+#if WQ_SLAVE_WIFI_RECOVERY
+#include "SlaveWifiMonitor.h"
+#endif
 using namespace wq;
 Outputs outputs(SLAVE_PUMPS,8);WaterBus bus(Serial1);Line cli;Replay replay;CameraSession camera;CalibrationStore calibration;
 bool linkSeen=false;PulseReceipt receipt;
@@ -41,6 +44,12 @@ uint16_t temperature=INVALID_TEMP;
 #ifndef WQ_PT100_RREF
 #define WQ_PT100_RREF 430.0f
 #endif
+#if WQ_WIFI_PT100_DIAG
+static_assert(WQ_WIFI_SENSOR_RAW && WQ_PT100_WIRES==3 && !WQ_ENABLE_PT100 &&
+    !WQ_CONTROL_AVAILABLE && !WQ_ENABLE_CAL_PULSE && !WQ_ENABLE_RS485 &&
+    !WQ_ESPNOW_READONLY && !WQ_ESPNOW_FLOW && !WQ_FLOW_PHYSICAL,
+    "PT100 diagnostics require an isolated 3-wire Slave with all control disabled");
+#endif
 void tickLoads(uint32_t now){
 #if WQ_ESPNOW_FLOW
     if(flowLease.tick(now)){receipt.interrupt();outputs.stop();replay.invalidateMotionReplay();linkSeen=false;benchConsole.println("FLOW LINK_EXPIRED; disarmed");}
@@ -67,7 +76,43 @@ bool productionServiceCommand(const char* service){
     benchConsole.serviceReply=true;
     const bool stopping=!strcmp(service,"stop")||!strcmp(service,"flow estop");
     if(stopping)consoleStop();
-    else if(!strcmp(service,"status"))Serial.printf("armed=%u ch=%u\n",unsigned(outputs.gate.armed),unsigned(outputs.gate.channel));
+    else if(!strcmp(service,"status")
+#if defined(WQ_USB_BENCH)
+            || !strcmp(service,"usb status")
+#endif
+    ){
+        // Keep the original PUMP_IO and armed/ch lines for calibration clients.
+        Serial.printf("CAM UART state=%u estop=%u\n",unsigned(camera.gate.state(outputs.gate)),unsigned(flowLease.estopped));
+#if defined(ARDUINO) && WQ_ENABLE_OUTPUTS
+        // GPIO pad levels only. They do not establish motor current or liquid flow.
+        uint8_t highMask=0;
+        for(unsigned i=0;i<8;++i)
+            if(digitalRead(SLAVE_PUMPS[i])==HIGH) highMask|=uint8_t(1u<<i);
+        Serial.printf("PUMP_IO active_low=%u high_mask=0x%02x\n",unsigned(WQ_ACTIVE_LEVEL==LOW),unsigned(highMask));
+#endif
+        Serial.printf("armed=%u ch=%u\n",unsigned(outputs.gate.armed),unsigned(outputs.gate.channel));
+#if defined(WQ_USB_BENCH)
+        if(!strcmp(service,"usb status")){
+            calibration.printDrops();
+            Serial.printf("USB SLAVE %u\n",unsigned(calibration.mask()));
+        }
+#endif
+    }
+    else if(!strncmp(service,"capture ",8)){
+        const char* digits=service+8;
+        uint32_t id=0;
+        bool valid=*digits>='1'&&*digits<='9';
+        for(const char* p=digits;valid&&*p;++p){
+            const unsigned d=unsigned(*p-'0');
+            if(d>9||id>(UINT32_MAX-d)/10u)valid=false;
+            else id=id*10u+d;
+        }
+        if(!valid)Serial.println("SERVICE REJECT capture_id");
+        else if(flowLease.estopped||outputs.gate.armed||outputs.gate.channel||
+                !camera.request(id,outputs.gate.armed,true))
+            Serial.printf("CAM ERROR %lu not_ready_or_busy\n",(unsigned long)id);
+        else Serial.printf("CAM WAIT %lu\n",(unsigned long)id);
+    }
     else if(!strncmp(service,"cal ",4)&&!outputs.gate.armed&&camera.gate.canArm()){
         if(!calibration.handle(service))Serial.println("CAL ERROR syntax");
     }else Serial.println("SERVICE REJECT busy or unsupported");
@@ -94,6 +139,9 @@ void handle(const uint8_t* b,size_t n){
         put(r+3,camera.gate.state(outputs.gate));
         put(r+5,outputs.gate.channel);put(r+7,temperature);put(r+9,replay.seen?replay.seq:0);
         put(r+11,calibration.mask()
+#if defined(WQ_USB_BENCH)
+            |(calibration.dropMask()<<8)
+#endif
 #if WQ_ESPNOW_FLOW
             |(flowLease.synced&&!flowLease.estopped?0x8000:0)
 #endif
@@ -166,6 +214,14 @@ void handle(const uint8_t* b,size_t n){
             if(ok)receipt.begin(seq);
         }else if(ch>CHECK_VOLUME_BASE&&ch<=CHECK_VOLUME_BASE+7&&!outputs.gate.armed){
             uint16_t duration=0;ok=calibration.duration(uint8_t(ch-CHECK_VOLUME_BASE),ms,duration);
+#if defined(WQ_USB_BENCH)
+        }else if(ch>CHECK_DROP_BASE&&ch<=CHECK_DROP_BASE+7&&!outputs.gate.armed){
+            uint16_t duration=0;ok=calibration.dropDuration(uint8_t(ch-CHECK_DROP_BASE),ms,duration);
+        }else if(ch>DROP_COMMAND_BASE&&ch<=DROP_COMMAND_BASE+7&&outputs.gate.armed){
+            const uint8_t pump=uint8_t(ch-DROP_COMMAND_BASE);uint16_t duration=0;
+            if(calibration.dropDuration(pump,ms,duration))ok=outputs.pulse(pump,duration,7,now);
+            if(ok)receipt.begin(seq);
+#endif
         }
     }
     if(!ok){Serial.printf("FLOW REJECT output ch=%u ms=%u enabled=%u armed=%u active=%u camera_ready=%u link=%u age=%lu\n",unsigned(ch),unsigned(ms),unsigned(WQ_ENABLE_CAL_PULSE),unsigned(outputs.gate.armed),unsigned(outputs.gate.channel),unsigned(camera.gate.canArm()),unsigned(linkSeen),(unsigned long)(now-lastLink));exception(16,3);return;}
@@ -179,13 +235,16 @@ void setup(){
     outputs.begin();benchConsole.begin(115200);calibration.begin();bus.begin(9,8);
     SPI.begin(12,13,11,10);
     sensorAdcBegin();
-    if(WQ_ENABLE_PT100||WQ_SLAVE_SENSOR_CHECK){
+    if(WQ_ENABLE_PT100||WQ_SLAVE_SENSOR_CHECK||WQ_WIFI_PT100_DIAG){
         rtdReady=rtd.begin(WQ_PT100_WIRES==3?MAX31865_3WIRE:WQ_PT100_WIRES==4?MAX31865_4WIRE:MAX31865_2WIRE);
         if(rtdReady)rtd.enable50Hz(true);
     }
     sensorCheckBegin(rtdReady,WQ_PT100_WIRES,WQ_PT100_RREF);
     benchConsole.println("Slave V2: remote ARM/calibration pulse/volume/capture, local status | stop | inventory | capture ID | cal list");
     inventory(false,true);
+#if WQ_SLAVE_WIFI_RECOVERY
+    observeSlaveWifi();
+#endif
     startWifiOnboarding(false); startBenchConsole();
 #if WQ_ESPNOW_DRYRUN || WQ_ESPNOW_FLOW
     benchWatchdogBegin();
@@ -196,6 +255,9 @@ void loop(){
     benchWatchdogTick(&outputs);
 #endif
     uint32_t now=millis();tickLoads(now);
+#if WQ_SLAVE_WIFI_RECOVERY
+    maintainSlaveWifi(now);
+#endif
 #if defined(WQ_PRODUCTION_CANDIDATE) && WQ_FLOW_PHYSICAL && WQ_WIFI_TRANSPORT
     // Local STOP wins before a queued radio command can arm or pulse this loop.
     if(const char* service=benchConsole.serviceLine()){
@@ -218,7 +280,7 @@ void loop(){
     static uint32_t lastWifiSensorSample=0;
     if(!outputs.gate.armed&&camera.gate.canArm()&&elapsed(now,lastWifiSensorSample,1000)){
         lastWifiSensorSample=now;
-        sendWifiSensorRaw();
+        sendWifiSensorRaw(rtd,rtdReady);
     }
 #endif
     // MAX31865 library conversion blocks ~75ms. Never sample during active dosing;

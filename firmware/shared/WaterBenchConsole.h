@@ -137,7 +137,13 @@ class WaterBenchNetworkConsole : public Print {
                 if (!count && outputAtBoundary) {
                     const uint32_t sample=twinPending.exchange(0);
                     if (sample) {
+                        #if WQ_ESPNOW_MASTER
+                        char msg[]="TWIN 2 0 0 0 000\n";
+                        const uint8_t mask=uint8_t(sample>>8);
+                        msg[13]+=mask/100;msg[14]+=(mask/10)%10;msg[15]+=mask%10;
+                        #else
                         char msg[]="TWIN 1 0 0 0\n";
+                        #endif
                         msg[7]+=sample&15u;
                         msg[9]+=(sample>>4)&1u;
                         msg[11]+=(sample>>5)&3u;
@@ -152,15 +158,20 @@ class WaterBenchNetworkConsole : public Print {
 
 public:
     // Reports software gate state only. A line carries no command or ACK.
-    void observeTwin(uint32_t now,uint8_t channel,bool linked,uint8_t vial) {
-        const uint32_t sample=128u | (channel&15u) | (uint32_t(linked)<<4) | ((vial&3u)<<5);
+    void observeTwin(uint32_t now,uint8_t channel,bool linked,uint8_t vial,uint8_t relayMask=0) {
+        const uint32_t sample=128u | (channel&15u) | (uint32_t(linked)<<4) | ((vial&3u)<<5) | (uint32_t(relayMask)<<8);
         static uint32_t last=0,at=0;
         if ((sample!=last || uint32_t(now-at)>=750u) && active.load()) {
             twinPending.store(sample);
             last=sample;at=now;
         }
     }
-    void begin(unsigned long baud) { Serial.begin(baud); }
+    void begin(unsigned long baud) {
+#if defined(WQ_USB_BENCH)
+        Serial.setTxBufferSize(4096);
+#endif
+        Serial.begin(baud);
+    }
     void start() {
         if (!*WQ_WIFI_TRANSPORT_HOST || strlen(WQ_WIFI_TRANSPORT_KEY)!=64 || !*WQ_KIOSK_CA_PEM) return;
         buffers=xSemaphoreCreateMutex();
@@ -198,7 +209,11 @@ public:
         return ok ? byte : -1;
     }
     int availableForWrite() override {
+#if defined(WQ_USB_BENCH)
+        return Serial.availableForWrite();
+#else
         return active.load() && !failed.load() ? xStreamBufferSpacesAvailable(outgoing) : 0;
+#endif
     }
     size_t write(uint8_t byte) override { return write(&byte,1); }
     size_t write(const uint8_t* data,size_t size) override {
@@ -218,7 +233,13 @@ inline WaterBenchNetworkConsole& networkConsole() {
     return console;
 }
 static WaterBenchNetworkConsole& benchConsole=networkConsole();
-inline void startBenchConsole() { benchConsole.start(); }
+inline void startBenchConsole() {
+#if !defined(WQ_USB_BENCH)
+    benchConsole.start();
+#else
+    static_assert(WQ_FLOW_PHYSICAL && WQ_ESPNOW_FLOW && WQ_ENABLE_OUTPUTS, "USB test requires the supervised physical build");
+#endif
+}
 }
 #else
 namespace wq {

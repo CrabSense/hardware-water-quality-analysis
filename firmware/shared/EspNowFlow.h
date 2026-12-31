@@ -2,6 +2,9 @@
 #include "Integration.h"
 #include "No2Recipe.h"
 #include "DosingCalibration.h"
+#if defined(WQ_USB_BENCH)
+#include "DropCalibration.h"
+#endif
 namespace wq {
 // Separate wire mode from the dry command experiment. Exact V4 allowlist.
 inline bool flowRequest(const uint8_t* p,size_t n){
@@ -10,6 +13,9 @@ inline bool flowRequest(const uint8_t* p,size_t n){
     if(ch==0||ch==CMD_ARM||ch==CMD_CAPTURE)return v==0;
     if(ch>=1&&ch<=7)return v>=CAL_MIN_MS&&v<=MAX_PULSE_MS;
     if(ch>PRIME_COMMAND_BASE&&ch<=PRIME_COMMAND_BASE+7)return v>=CAL_MIN_MS&&v<=MAX_PRIME_MS;
+#if defined(WQ_USB_BENCH)
+    if((ch>DROP_COMMAND_BASE&&ch<=DROP_COMMAND_BASE+7)||(ch>CHECK_DROP_BASE&&ch<=CHECK_DROP_BASE+7))return v>0;
+#endif
     if((ch>VOLUME_COMMAND_BASE&&ch<=VOLUME_COMMAND_BASE+7)||(ch>CHECK_VOLUME_BASE&&ch<=CHECK_VOLUME_BASE+7))return v>0;
     return false;
 }

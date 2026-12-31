@@ -10,6 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/wifi_recovery_test.cpp -o /tmp/wifi-recovery && /tmp/wifi-recovery
+      - run: g++ -std=c++17 -Wall -Wextra -Werror tests/slave_wifi_recovery_test.cpp -o /tmp/slave-wifi-recovery && /tmp/slave-wifi-recovery
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/bench_test.cpp -o /tmp/bench && /tmp/bench
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/camera_test.cpp -o /tmp/camera-test && /tmp/camera-test
       - run: g++ -std=c++17 -Wall -Wextra -Werror tests/integration_test.cpp -o /tmp/integration-test && /tmp/integration-test
@@ -39,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow, esp32-slave-sensor-check, eitek-wifi-onboarding, slave-wifi-onboarding, eitek-espnow-sensor, slave-espnow-sensor, eitek-production, slave-production]
+        env: [eitek-master, esp32-slave, esp32-camera-bench, eitek-espnow-readonly, slave-espnow-readonly, eitek-espnow-dryrun, slave-espnow-dryrun, eitek-gpio-bench, slave-gpio-bench, eitek-espnow-flow, slave-espnow-flow, esp32-slave-sensor-check, eitek-wifi-onboarding, slave-wifi-onboarding, slave-wifi-pt100-diagnostic, eitek-espnow-sensor, slave-espnow-sensor, eitek-production, slave-production]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

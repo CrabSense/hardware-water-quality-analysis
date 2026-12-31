@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>WaterBench · Thử quy trình</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#172e40;font:14px/1.45 "Segoe UI",Arial,sans-serif;--ink:#142b3f;--muted:#5d7180;--green:#087b70;--line:#dce5eb;font-variant-numeric:tabular-nums}
+button,input,select,a{font:inherit;color:inherit}button,select,.link,input{background:white;border:1px solid #d5dfe6;border-radius:9px;padding:9px 13px;min-width:0}button,.link,select{cursor:pointer;font-weight:600}button,.link{display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .14s,border-color .14s}button:hover:not(:disabled),.link:hover,select:hover{background:#edf8f7;border-color:#81bab5}
+button:disabled{opacity:.43;cursor:not-allowed}a{text-decoration:none}:focus-visible{outline:3px solid #39b3e4;outline-offset:3px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,2.1vw,32px);line-height:1.3;letter-spacing:-.8px}h2{font-size:17px;letter-spacing:-.2px}small,.sub{font-size:13px;color:var(--muted)}.shell{max-width:1410px;margin:0 auto;padding:0 3.3vw}
+header{background:white;border-bottom:1px solid var(--line)}.row,.spread,nav,.brand,header .shell{display:flex;align-items:center;gap:10px}.spread,header .shell{justify-content:space-between}header .shell{min-height:70px}.brand{font-size:21px;font-weight:750;letter-spacing:-.7px}.brand small{letter-spacing:1.8px;font-size:10px;font-weight:700;text-transform:uppercase;display:block;margin-top:-3px}.mark{display:grid;place-items:center;background:#0c806f;color:white;width:39px;height:39px;border-radius:12px}.mark svg{width:27px;height:27px}
+.ico{display:inline-block;width:17px;height:17px;flex-shrink:0;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+nav{gap:6px;flex-wrap:wrap}nav .link{border-color:transparent}nav button,nav a{font-size:13px}main{padding-bottom:28px!important}.intro{margin:22px 0 17px}.intro p{margin-top:5px}.badge{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:6px;background:#dcf5ed;color:#066858;font-size:12px;font-weight:650;white-space:nowrap}.dot{width:7px;height:7px;border-radius:100%;background:currentColor;display:inline-block}
+.tabs{display:flex;gap:3px;padding:4px;background:#e1e8ed;border-radius:11px}.tabs button{flex:1 0 auto;background:transparent;border:0;color:#546878;font-size:13px}.tabs [aria-pressed=true]{background:white;color:#126d66;box-shadow:0 1px 4px #08283b17}
+.layout{display:grid;grid-template-columns:minmax(0,1.86fr) minmax(339px,1fr);align-items:stretch;gap:18px}.panel{background:white;border-radius:16px;border:1px solid var(--line);overflow:hidden;box-shadow:0 3px 10px #19384a04}
+.diagram{display:flex;flex-direction:column;background:#102636;color:#eefbff;border:1px solid #172f40;border-radius:16px;overflow:hidden;position:relative}.diagram .top{padding:17px 21px 12px;border-bottom:1px solid #ffffff12}
+.diagram .top h2{font-size:15px}.board{flex:1;display:flex;position:relative;align-items:center;min-height:0;background-color:#0e2333;background-image:radial-gradient(ellipse at center,#193b4d99,transparent 70%),radial-gradient(#7cb1c025 1px,transparent 1px);background-size:auto,17px 17px}
+.board svg{width:100%;display:block;max-height:440px}.state{font-size:12px;font-weight:600;color:#91ecd5;background:#194439;padding:5px 10px;border-radius:20px}.state.bad{background:#562b3d;color:#ffb7b7}.top time{font:600 18px Consolas,monospace;letter-spacing:1px}
+.board text{fill:#e6f7fb;text-anchor:middle;font-family:"Segoe UI",Arial,sans-serif;font-size:14px;font-weight:600}
+.board .dim{fill:#a6bfce;font-weight:500;font-size:13px}.pipe{fill:none;stroke:#436071;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.pipe.on{stroke:var(--flow,#6ee2d0);stroke-dasharray:9 8;animation:flow .85s linear infinite}.device{fill:#19384b;stroke:#49657b;stroke-width:1.5}.on .device{fill:#0a635f;stroke:#70f4d6;stroke-width:2.4}.board .code{font:700 15px Consolas,monospace;fill:#cae4f2}.on .code{fill:#99ffe6}
+@keyframes flow{to{stroke-dashoffset:-34}}.still .pipe.on{animation-play-state:paused}.vessel{fill:url(#glass);stroke:#83aec0;stroke-width:1.7}.board .volume{font-size:18px;font-weight:700;paint-order:stroke;stroke:#10263677;stroke-width:3px}.board .caption{font-size:14px;font-weight:500;fill:#bdd3e0}.board .on .caption{fill:#97f5d8}.board .name{font-size:17px}.board .ok{fill:#78ebc8}.focus{fill:#7ef5e215;stroke:#6eeee0;stroke-dasharray:5 5}
+.key{padding:14px 20px;background:#142e40;border-top:1px solid #ffffff0e;flex-wrap:wrap;font-size:12px;color:#bad1de;gap:16px}.key span{display:flex;align-items:center;gap:7px}.key .dot{width:9px;height:9px}.key span:last-child{margin-left:auto}.chips{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.run{padding:18px 20px;display:flex;flex-direction:column;gap:14px}.run .spread{gap:5px}.iconbtn{padding:7px;color:#536879}.choice{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}.choice input{position:absolute;opacity:0}.choice label{position:relative;cursor:pointer}.choice label span{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:9px;border:1px solid #d5dde4;font-weight:650}
+.choice input:checked+span{border-color:#85c6b4;background:#eefaf6;color:#076f61}.choice input:checked+span:before{content:'✓';font-size:12px}.choice input:focus-visible+span{outline:3px solid #39b3e4}.choice input:disabled+span{cursor:default}
+.eyebrow{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;color:var(--green)}.current{padding:14px;background:#f2f8f8;border-radius:12px;border:1px solid #dcecea}.current h3{font-size:19px;line-height:1.3;margin:6px 0}.current p{color:#4a626e;font-size:13px;min-height:38px}
+.track{height:5px;background:#dce9e9;border-radius:10px;overflow:hidden;margin-top:13px}.track i{display:block;height:100%;background:#0e9c86;width:0}
+.actions{display:grid;grid-template-columns:1.45fr 1fr;gap:8px}.main{background:#087a6d;border-color:#087a6d;color:white}.main:hover:not(:disabled){background:#05665b;border-color:#05665b}.actions button{min-height:46px}.stop{color:#ba3040;background:#fff5f5;border-color:#f1d5da}.stop:hover:not(:disabled){color:#a22333;background:#ffeded;border-color:#e8a4ab}.settings{font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.settings select{padding:7px;flex:1}.settings label{display:flex;align-items:center;gap:4px}.settings input{accent-color:var(--green);width:16px;height:16px}
+.meta{border-top:1px solid var(--line);padding-top:11px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:auto}.meta button{font-size:13px;flex:1;white-space:nowrap}.meta #stop{flex:1.25}
+.progress{padding:16px 20px;margin:16px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.stage{position:relative;display:flex;align-items:center;gap:8px;font-size:13px;color:#536a7b;font-weight:600}.stage b{background:#ebf0f5;min-width:28px;border-radius:50%;height:28px;display:grid;place-items:center;font-size:12px}.stage.active{color:var(--green)}.stage.active b{background:#087c70;color:white}.stage.done b{color:#10796a;background:#dcf6ee}.stage.skip{opacity:.45}
+.lower{display:grid;grid-template-columns:1.8fr 1fr;gap:18px}.lower .spread{padding:14px 18px}.log{height:204px;overflow:auto;border-top:1px solid var(--line)}.entry{display:grid;grid-template-columns:70px 100px 1fr;align-items:start;gap:8px;border-bottom:1px solid #eef1f4;padding:10px 18px;font-size:13px}.entry time{font:13px/1.6 Consolas,monospace;color:var(--muted)}.entry b{color:var(--green)}.entry.err b{color:#b72b3d}#csv{font-size:12px;padding:6px 9px}.lower .kv{border-top:1px solid #e6ecf0;padding:10px 18px;font-size:13px;gap:9px;display:flex;align-items:center;justify-content:space-between}.kv span{color:#566c7d}.kv strong{text-align:right}
+details{font-size:13px;color:#546879;margin-top:12px}summary{cursor:pointer}dialog{color:var(--ink);border:0;border-radius:18px;padding:0;box-shadow:0 20px 100px #07142133;width:min(560px,95vw)}dialog::backdrop{background:#071e30aa;backdrop-filter:blur(4px)}dialog>section{padding:22px}dialog h2{font-size:21px}dialog p{margin:10px 0;color:#4d6576}dialog .row{flex-wrap:wrap}dialog label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#485f70}dialog input{width:100%}.formGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.formGrid label{min-width:0}dialog h3{margin:18px 0 9px;font-size:15px}.errtext{color:#ae2c3c}.foot{margin-top:19px}.tiny{font-size:12px}footer{font-size:12px;padding:15px 0;color:var(--muted)}
+@media(max-width:1080px){.shell{padding:0 18px}.layout{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:12px}.run{padding:15px}.intro{flex-wrap:wrap}.progress{padding:15px 12px}.stage{flex-direction:column;font-size:12px;text-align:center}}
+@media(max-width:845px){.layout,.lower{grid-template-columns:1fr}.run{gap:12px}.meta{margin:0}header .shell{align-items:flex-start;flex-wrap:wrap;padding-block:13px}.key span:last-child{margin-left:0}.intro{margin:14px 0}.current p{min-height:0}.progress{gap:5px;margin:12px 0}.stage{font-size:11px}.intro p{max-width:90vw}}
+@media(max-width:580px){.shell{padding:0 11px}.tabs{width:100%}.tabs button{padding:8px 4px;font-size:12px}.diagram .top{padding:12px}.top h2{font-size:13px!important}.top time{font-size:15px}.top .row{gap:6px}.badge,.state{font-size:11px}.key{gap:9px;padding:10px 12px;font-size:11px}.stage b{min-width:23px;height:23px;font-size:11px}.progress{padding-inline:6px}.stage span{overflow-wrap:anywhere}.formGrid{grid-template-columns:1fr 1fr}.entry{grid-template-columns:60px 65px 1fr;padding:9px;gap:6px}.run{padding:13px}.board .caption,.board .dim{font-size:16px}.board .code{font-size:17px}.board .name{font-size:20px}.board .volume{font-size:21px}nav .link,nav button{font-size:12px;padding:7px}.brand{font-size:18px}.settings select{font-size:12px}footer{line-height:1.7}}
+.board .caption,.board .name{paint-order:stroke;stroke:#112b3d;stroke-width:3px;stroke-linejoin:round}
+.board .vialStatus{paint-order:stroke;stroke:#102838;stroke-width:5px;stroke-linejoin:round}
+.entry b{overflow-wrap:anywhere}.board .on[data-out="Y2"] .device{stroke:#68ccff;fill:#174d76}
+.board .on[data-out^="CH"] .device{stroke:#ffca82;fill:#694218}
+.board .on[data-out^="Y"]:not([data-out="Y2"]):not([data-out="Y6"]) .device{stroke:#c9b5ff;fill:#4e4081}
+@media(prefers-reduced-motion:reduce){.pipe.on{animation:none}}
+</style></head>
+<body>
+<header><div class="shell">
+  <div class="brand"><span class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M16 2Q5 14 5 20a11 10 0 0 0 22 0Q27 14 16 2Z"/><path d="M5 19Q10 15 16 19T27 19M9 24q6 4 11 1"/></svg></span><div>WaterBench<small>CrabSense Lab</small></div></div>
+  <nav aria-label="Công cụ thử trạm">
+    <a class="link" data-icon="usb" target="_blank" rel="noopener" href="waterbench-test.html">Thử từng thiết bị</a>
+    <a class="link" data-icon="tune" target="_blank" rel="noopener" href="waterbench-calibration.html">Hiệu chỉnh</a>
+    <button id="station" data-icon="screen">Trạm thật</button>
+  </nav>
+</div></header>
+<main class="shell">
+  <div class="intro spread">
+    <div><div class="row"><h1>Thử quy trình</h1><span class="badge"><span class="dot"></span>Mô phỏng</span></div>
+    <p class="sub">Chạy thử tại máy. Không kết nối USB hay gửi lệnh xuống mạch.</p></div>
+    <div id="modes" class="tabs" aria-label="Quy trình"><button data-mode="full">Toàn bộ</button><button data-mode="assay">Chỉ đo</button><button data-mode="rinse">Chỉ rửa</button></div>
+  </div>
+  <div class="layout">
+    <section class="diagram still" id="diagram"><div class="spread top">
+      <h2>Mạch nước <span style="color:#89b0c5;font-weight:500"> / EITEK v3</span></h2>
+      <div class="row"><span id="state" class="state">Sẵn sàng</span><time id="time">00:00</time></div></div>
+      <div class="board">
+        <svg id="schema" viewBox="0 0 720 430" role="img" aria-label="Hai bơm chung nối đến ba ly NO₂, NO₃ và NH₃, ba van xả và đường xả tổng">
+          <defs>
+            <linearGradient id="glass"><stop stop-color="#bedcea" stop-opacity=".19"/><stop offset=".2" stop-color="#e9feff" stop-opacity=".04"/><stop offset=".8" stop-color="#94dcfa" stop-opacity=".06"/><stop offset="1" stop-color="#e2faff" stop-opacity=".25"/></linearGradient>
+            <linearGradient id="sample" x2="0" y2="1"><stop stop-color="#4fbdfe"/><stop offset="1" stop-color="#176fb9"/></linearGradient>
+            <linearGradient id="water" x2="0" y2="1"><stop stop-color="#53dbce"/><stop offset="1" stop-color="#0c998c"/></linearGradient>
+          </defs>
+          <g id="feeds"></g><g id="channels"></g><g id="cups"></g><g id="outlets"></g>
+        </svg>
+      </div>
+      <div class="key row"><span><i class="dot" style="color:#54bfff"></i>Nước mẫu</span><span><i class="dot" style="color:#45ddc3"></i>Nước cất</span><span><i class="dot" style="color:#ffbd66"></i>Thuốc thử</span><span><i class="dot" style="color:#bfacff"></i>Xả</span><span>Y1 · Để trống</span></div>
+    </section>
+    <section class="panel run" aria-label="Điều khiển mô phỏng">
+      <div><div class="spread"><h2 id="pickLabel">Chỉ tiêu đo</h2><button id="profile" data-icon="tune" class="iconbtn tiny">Thông số thử</button></div>
+      <div class="choice" id="choice"><label><input type="checkbox" checked value="1"><span>NO₂</span></label><label><input type="checkbox" checked value="2"><span>NO₃</span></label><label><input type="checkbox" checked value="4"><span>NH₃</span></label></div></div>
+      <div class="current"><div class="spread"><span class="eyebrow" id="stage">Chuẩn bị</span><small id="counter"></small></div>
+        <h3 id="action" aria-live="polite"></h3><p id="description"></p>
+        <div class="track" role="progressbar" aria-label="Tiến độ bước" aria-valuemin="0" aria-valuemax="100" id="track"><i id="bar"></i></div>
+        <div class="spread" style="margin-top:7px"><small id="active"></small><strong class="tiny" id="remaining"></strong></div>
+      </div>
+      <div class="settings"><label><input type="checkbox" id="assist">Tự xác nhận</label>
+        <select aria-label="Tốc độ mô phỏng" id="speed"><option value="1">Đúng thời gian</option><option value="10">Tua nhanh ×10</option><option value="60" selected>Tua nhanh ×60</option></select>
+      </div>
+      <div class="actions"><button id="play" class="main"></button><button id="next" data-icon="step">Bước kế</button></div>
+      <small id="guide"></small>
+      <div class="meta"><button id="reset" data-icon="reset">Đặt lại</button><button id="fault" data-icon="off">Mất liên kết</button><button id="stop" class="stop" data-icon="stop">Dừng</button></div>
+    </section>
+  </div>
+  <section class="panel progress" id="path" aria-label="Các giai đoạn"></section>
+  <div class="lower">
+    <section class="panel"><div class="spread"><h2>Nhật ký thử <small id="count"></small></h2><button id="csv" data-icon="download">Xuất CSV</button></div><div class="log" id="log" tabindex="0"></div></section>
+    <section class="panel"><div class="spread"><h2>Tổng quan mẻ</h2><span class="badge" id="mask"></span></div>
+      <div class="kv"><span>Y2 · Mẫu cấp chung</span><strong id="vSample">—</strong></div>
+      <div class="kv"><span>Y6 · Nước cất</span><strong id="vWater">—</strong></div>
+      <div class="kv"><span>Ảnh mô phỏng đã duyệt</span><strong id="images">—</strong></div>
+      <div class="kv"><span>Ly cần rửa</span><strong id="dirty">—</strong></div>
+      <div class="kv"><span>Ly đã kiểm tra sau rửa</span><strong id="checks">—</strong></div>
+    </section>
+  </div>
+  <details><summary>Cách thử và giới hạn của mô hình</summary>
+    <p>Chọn chỉ tiêu, bấm Bắt đầu và xác nhận các thao tác tay. Bật Tự xác nhận để xem mẻ chạy liên tục. Bước kế kết thúc bước hiện tại và tạm dừng ở bước tiếp theo. Nút Mất liên kết giả lập lỗi ESP-NOW. Đặt lại sẽ tạo mô phỏng mới.</p>
+    <p>Số đo, thời gian xung mẫu, lượng thuốc và màu hiển thị chỉ để minh họa. Mô phỏng tạm ngưng đồng hồ khi chờ người dùng, không kiểm định thời hạn phản hồi của trạm, nồng độ hay độ sạch. Lượt rửa thứ hai giả định chất lỏng đi qua ly trong lúc van mở. Tốc độ tua giữ bước ngắn đủ lâu để quan sát.</p>
+  </details>
+  <footer>WaterBench · Mô phỏng ngoại tuyến · Y2 cấp 5 mL/ly một lần. Y6 cấp 10 mL/ly mỗi lượt. Thời gian xung phải đo riêng tại trạm.</footer>
+</main>
+<dialog id="settings" aria-labelledby="profileTitle"><section>
+  <div class="spread"><h2 id="profileTitle">Thông số thử</h2><button class="iconbtn" data-close aria-label="Đóng" data-icon="close"></button></div>
+  <p>Giá trị minh họa, chỉ dùng trong mô phỏng. Thay bằng số đã đo để xem thời gian dự kiến. Không nạp cấu hình lên bo.</p>
+  <form id="form">
+    <h3>Cấp mẫu và xả sau đo · ms</h3><div class="formGrid" id="assayInputs"></div>
+    <h3>Rửa hai lượt · ms</h3><div class="formGrid" id="rinseInputs"></div>
+    <p class="tiny">Thời gian Y6 cộng thời gian xả thêm của từng van tối đa 10.000 ms. Ngâm cố định 60 giây sau lượt đầu.</p>
+    <h3>Thời gian mô phỏng bơm định lượng · ms</h3><div class="formGrid" id="doseInputs"></div>
+    <p class="tiny">Đây là thời gian minh họa cho hoạt cảnh. Trạm thật nhận liều theo µL và dùng hiệu chuẩn riêng của từng CH.</p>
+    <p class="errtext" role="alert" id="formError"></p>
+    <div class="spread foot"><button type="button" id="defaults">Giá trị mẫu</button><button class="main" type="submit">Áp dụng mô phỏng</button></div>
+  </form>
+</section></dialog>
+<dialog id="real" aria-labelledby="realTitle"><section>
+  <div class="spread"><h2 id="realTitle">Kiểm tra trạm thật</h2><button class="iconbtn" data-close aria-label="Đóng" data-icon="close"></button></div>
+  <h3>Thử thiết bị qua USB</h3>
+  <p>Dùng Chrome trên máy tính. Tách tải trước khi mở cổng vì bo có thể khởi động lại. Chọn EITEK để thử từng đầu ra, hoặc bo phụ để thử camera.</p>
+  <div class="row"><a class="link" href="waterbench-test.html" target="_blank" rel="noopener" data-icon="usb">Thử thiết bị</a><a class="link" href="waterbench-calibration.html" target="_blank" rel="noopener" data-icon="tune">Hiệu chỉnh</a></div>
+  <h3>Đo và rửa qua Kiosk</h3>
+  <p>Mở trang quản trị đang kết nối BE và Kiosk. Đăng nhập, chọn đúng trạm và kiểm tra cấu hình đã hiệu chỉnh. USB bảo trì không điều khiển cả mẻ.</p>
+  <label>Địa chỉ web CrabSense<input id="origin" type="url" value="http://localhost:5173" spellcheck="false"></label>
+  <p id="urlError" role="alert" class="errtext"></p>
+  <button id="openReal" class="main" data-icon="screen">Mở WaterBench</button>
+  <p class="tiny">Cần web CrabSense đang hoạt động. Chỉ mở trang điều khiển, không chuyển thông số thử và không gửi lệnh.</p>
+</section></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const paths={
+  usb:'M12 22V3M9 6l3-3 3 3M12 17l-6-5V9M12 14l6-4V7M4 9h4M16 7h4V4h-4z',
+  tune:'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z',
+  screen:'M3 4h18v13H3zM7 21h10M12 17v4M6 11h3l2-4 3 7 2-3h2',
+  step:'M5 4l12 8-12 8zM20 4v16', play:'M6 4l13 8-13 8z', pause:'M6 4h4v16H6zM14 4h4v16h-4z',
+  check:'M4 12l5 5L20 6', close:'M5 5l14 14M19 5L5 19',stop:'M5 5h14v14H5z', reset:'M3 4v6h6M3 10a9 9 0 1 1 2 8',
+  off:'M3 3l18 18M3 9l2-1m4-3q6-2 12 3M6 13l2-2m6-1 4 3M9 17q3-3 6 0M12 20v1',
+  download:'M12 2v13m-5-5 5 5 5-5M4 15v6h16v-6'
+};
+const icon=name=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+document.querySelectorAll('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)));
+</script>
+<script id="workflow">
+
+
+const names=['NO₂','NO₃','NH₃'],channels=[[1,2],[3,4,5],[6,7]],reaction=[300000,120000,600000];
+const stages=['Kiểm tra','Lấy mẫu','Định lượng','Chụp ảnh','Xả mẫu','Rửa ly','Xác minh'];
+const defaults={sample:1300,total:2000,d0:1400,d1:1600,d2:1500,water:2400,waste:2300,t0:1600,t1:2000,t2:2400,
+  ch1:800,ch2:850,ch3:900,ch4:800,ch5:900,ch6:800,ch7:900};
+let config={...defaults},mode='full',mask=7;
+const bit=i=>1<<i,has=(m,i)=>!!(m&bit(i)),all=[0,1,2];
+const fmtTime=ms=>{
+  const seconds=Math.ceil(Math.max(0,ms)/1000);
+  return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+};
+const decimal=x=>Number(x.toFixed(1)).toLocaleString('vi-VN');
+const timeText=ms=>ms<1000?Math.round(ms)+' ms':ms<60000?decimal(ms/1000)+' s':fmtTime(ms);
+const splitMask=m=>all.filter(i=>has(m,i)).map(i=>names[i]).join(' · ')||'Không có';
+const copy=x=>JSON.parse(JSON.stringify(x));
+
+// Independent simulation state. Never communicates with hardware or the control API.
+function buildPlan(kind,selected,c){
+  let at=0;
+  const plan=[];
+  const s={levels:[0,0,0],mixed:0,dirty:kind==='rinse'?7:0,checks:0,images:0,due:[0,0,0],sample:0,water:0};
+  function add(stage,title,detail,ms,outputs=[],options={}){
+    const before=copy(s);
+    at+=ms;
+    options.apply?.(s);
+    plan.push({stage,title,detail,ms,outputs,start:at-ms,before,after:copy(s),
+      gate:options.gate||'',vial:options.vial,tag:options.tag||'',photo:!!options.photo});
+  }
+  function confirm(stage,title,detail,gate,vial,apply){
+    add(stage,title,detail,1000,[],{gate,vial,apply});
+  }
+  function drain(i,rinse){
+    const valve='Y'+(i+3);
+    add(rinse?5:4,(rinse?'Xả sơ bộ ':'Xả mẫu ')+names[i],
+      valve+' mở riêng. Các van còn lại và hai bơm cấp nước đều tắt.',c[(rinse?'t':'d')+i],[valve],
+      {vial:i,apply:s=>{s.levels[i]=0;s.mixed&=~bit(i);}});
+  }
+  const total=(stage,title,ms)=>add(stage,title,'Chỉ mở Y7 sau khi tất cả van Y3–Y5 đã đóng.',ms,['Y7']);
+  add(0,'Kiểm tra trước khi chạy','Giả lập EITEK v3, bo phụ, ESP-NOW, trạng thái tải và bộ nhớ của trạm.',1400);
+  if(kind!=='rinse'){
+    add(0,'Kiểm tra thông số đo','Xác nhận các kênh định lượng, hiệu chỉnh màu, thời gian Y2 và Y7 dùng chung.',1100);
+    const pending=[2,0,1].filter(i=>has(selected,i));
+    let filled=false;
+    // Mirror the preparation and imaging windows in firmware/shared/BatchPlan.h.
+    while(pending.length||s.due.some(Boolean)){
+      const due=all.filter(i=>s.due[i]).sort((a,b)=>s.due[a]-s.due[b]);
+      const target=reaction[pending[0]];
+      const canPrep=pending.length&&due.every(i=>{
+        const rem=s.due[i]-at;
+        return rem>100000&&(target+160000<=rem||rem+70000<=target);
+      });
+      if(canPrep){
+        const i=pending.shift(),name=names[i];
+        confirm(filled?2:1,'Chuẩn bị ly '+name,
+          filled?'Kiểm tra đúng ly. Nước mẫu đã cấp chung nên Y2 không bơm lại.':'Kiểm tra cả ba ly và đường lấy mẫu. Y2 sẽ cấp chung 5 mL/ly.',
+          'Đã kiểm tra',i);
+        const first=!filled;
+        if(first){
+          add(1,'Cấp mẫu vào cả 3 ly','Y2 chạy đúng một lần. Mục tiêu 5 mL/ly, tổng cộng 15 mL.',c.sample,['Y2'],
+            {apply:s=>{s.dirty=7;s.levels.fill(5);s.sample=15;}});
+          filled=true;
+        }
+        confirm(first?1:2,'Kiểm tra mẫu '+name,'Xác nhận lượng nước mẫu ban đầu trong ly '+name+' đạt 5 mL.','Đủ 5 mL',i);
+        for(const [n,ch] of channels[i].entries()){
+          if(ch===5){
+            confirm(2,'Thêm bột NO₃','Sau khi trộn thuốc thứ hai, thêm bột thử vào đúng ly NO₃.','Đã thêm bột',i);
+            add(2,'Lắc ly NO₃ trong 10 giây','Chờ đủ thời gian lắc bột trước khi chuyển sang CH5.',10000,[],{vial:i,tag:'shake'});
+            confirm(2,'Kiểm tra sau khi lắc','Xác nhận thao tác lắc bột đã hoàn tất.','Đã lắc đủ',i);
+          }
+          add(2,'Thuốc thử '+(n+1)+' · '+name,'CH'+ch+' trên bo phụ cấp riêng vào ly '+name+'. Màu chỉ để minh họa.',c['ch'+ch],['CH'+ch],
+            {vial:i,apply:s=>s.mixed|=bit(i)});
+          const last=n===channels[i].length-1;
+          confirm(2,'Trộn lần '+(n+1)+' · '+name,last?'Trộn xong, bắt đầu đếm '+reaction[i]/60000+' phút phản ứng cho ly này.':'Trộn mẫu vừa nhận thuốc thử và xác nhận trước khi tiếp tục.','Đã trộn',i,
+            s=>{if(last)s.due[i]=at+reaction[i]});
+        }
+      }else{
+        const i=due[0],name=names[i];
+        if(s.due[i]>at)add(3,'Chờ phản ứng '+name,'Mỗi ly có đồng hồ riêng. Ly đến hạn trước sẽ được chụp trước.',s.due[i]-at,[],{vial:i});
+        confirm(3,'Đặt ly '+name+' trước camera','Kiểm tra đúng ly, vị trí camera và ánh sáng ổn định trước khi chụp.','Đã đặt ly',i);
+        add(3,'Chụp ảnh '+name,'Giả lập camera USB UVC thu ảnh của ly '+name+'. Không đọc camera thật.',1600,[],{vial:i,photo:true});
+        confirm(3,'Duyệt ảnh '+name,'Đây là ảnh giả lập. Khi chạy thật, cần kiểm tra ảnh JPEG, đúng ly và độ phơi sáng.','Duyệt ảnh',i,
+          s=>{s.due[i]=0;s.images|=bit(i)});
+      }
+    }
+    for(const i of all)if(has(selected,i))drain(i,false);
+    total(4,'Xả tổng sau đo',c.total);
+    confirm(4,'Kết thúc phiên đo','Đã duyệt ảnh tất cả chỉ tiêu đã chọn. Cả ba ly đều đã nhận nước mẫu và cần được rửa.','Kết thúc đo');
+  }
+  if(kind!=='assay'){
+    confirm(5,'Kiểm tra đường rửa chung','Kiểm tra ba ly, nguồn nước cất và đường xả. Hai lượt cần tổng cộng 60 mL nước cất.','Đã kiểm tra');
+    for(const i of all)drain(i,true);
+    total(5,'Xả tổng trước khi rửa',c.waste);
+    add(5,'Lượt 1 · Cấp nước cất','Chỉ Y6 chạy, tất cả van đóng. Cấp 10 mL nước cất vào mỗi ly.',c.water,['Y6'],
+      {apply:s=>{s.levels.fill(10);s.water=30;}});
+    add(5,'Ngâm 60 giây','Bắt đầu tính từ khi Y6 tắt. Giữ cả ba van và van xả tổng đóng.',60000,[],{tag:'soak'});
+    add(5,'Lượt 2 · Vừa cấp vừa xả','Y6 cấp thêm 10 mL/ly trong khi Y3, Y4 và Y5 cùng mở. Y7 vẫn đóng.',c.water,['Y3','Y4','Y5','Y6'],
+      {tag:'flush',apply:s=>{s.water=60;s.levels.fill(5)}});
+    const tails=all.map(i=>c['t'+i]);
+    let last=0;
+    for(const end of [...new Set(tails)].sort((a,b)=>a-b)){
+      const open=all.filter(i=>tails[i]>last).map(i=>'Y'+(i+3));
+      add(5,'Xả thêm sau khi Y6 tắt','Mỗi van đóng khi hết thời gian xả riêng. Y7 chờ đến khi van cuối đóng.',end-last,open,
+        {tag:'tail',apply:s=>s.levels=tails.map(ms=>5*Math.max(0,1-end/ms))});
+      last=end;
+    }
+    total(5,'Xả tổng cuối cùng',c.waste);
+    for(const i of all)confirm(6,'Kiểm tra ly '+names[i],
+      'Xác nhận đã rửa và xả hết nước trong ly '+names[i]+'. '+(i===2?'Hoàn tất kiểm tra đường xả chung.':'Kiểm tra lần lượt từng ly.'),
+      'Đã kiểm tra',i,s=>{s.checks|=bit(i);if(s.checks===7)s.dirty=0;});
+  }
+  return plan;
+}
+</script>
+<script>
+'use strict';
+
+
+const xs=[130,360,590],outColors=['#eb779f','#fbb34f','#9fce68'];
+function pipe(d,id,color){return '<path d="'+d+'" class="pipe" data-out="'+id+'" style="--flow:'+color+'"/>'}
+function moduleBox(x,y,id,label,color){
+  return '<g transform="translate('+x+' '+y+')" data-out="'+id+'"><rect class="device" x="-101" y="-20" width="202" height="40" rx="11"/>'+
+   '<g transform="translate(-76 0)" stroke="'+color+'" fill="none" stroke-width="1.7"><circle r="12"/><path d="M-4 -6L7 0-4 6Z" fill="'+color+'"/></g>'+
+   '<text class="code" x="-40" y="5">'+id+'</text><text class="caption" x="33" y="5">'+label+'</text></g>';
+}
+function valve(x,y,id,label){
+  return '<g transform="translate('+x+' '+y+')" data-out="'+id+'"><rect class="device" x="-49" y="-16" width="98" height="32" rx="9"/>'+
+   '<path d="M-35 -7L-15 7V-7L-35 7Z" stroke="#cbbaff" stroke-width="1.5" fill="#594e81"/>'+
+   '<text x="15" y="5" class="code">'+id+'</text></g>'+(label?'<text x="'+(x+91)+'" y="'+(y+5)+'" class="caption">'+label+'</text>':'');
+}
+function draw(){
+  const paths=[],pumps=[],cups=[],drains=[];
+  for(const [x,trans,y,id,color,label] of [[221,-62,68,'Y2','#59c0ff','Nước mẫu'],[499,62,89,'Y6','#4be1c5','Nước cất']]){
+    for(const dest of xs){
+      const side=Math.sign(trans);
+      paths.push(pipe('M'+x+' 47V'+y+'H'+(dest+side*86)+'V157L'+(dest+trans)+' 165',id,color));
+      paths.push('<path d="M'+(dest+trans-6)+' 164h12l-6 8Z" fill="'+color+'"/>');
+    }
+    pumps.push(moduleBox(x,30,id,label,color));
+  }
+  for(const [i,x] of xs.entries()){
+    const chs=channels[i];
+    channels[i].forEach((ch,j)=>{
+      const xx=x+(j-(chs.length-1)/2)*50;
+      pumps.push('<g transform="translate('+xx+' 142)" data-out="CH'+ch+'"><rect x="-22" y="-13" width="44" height="26" class="device" rx="6"/><text class="code" y="5">CH'+ch+'</text></g>');
+      paths.push(pipe('M'+xx+' 154v18','CH'+ch,'#ffbd66'));
+    });
+    const shape='M-67 178V263Q-67 276 -54 276H54Q67 276 67 263V178Z';
+    cups.push('<g transform="translate('+x+' 0)"><clipPath id="cut'+i+'"><path d="'+shape+'"/></clipPath>'+
+      '<rect id="halo'+i+'" class="focus" visibility="hidden" x="-78" y="165" width="156" height="145" rx="17"/>'+
+      '<path d="'+shape+'" class="vessel"/><g clip-path="url(#cut'+i+')"><rect id="liquid'+i+'" x="-68" width="136" y="276" height="0"/>'+
+      '<path d="M-56 186V262M55 195h12M59 210h8M55 225h12M59 240h8M55 255h12" fill="none" stroke="#d7f5ff" stroke-opacity=".48" stroke-width="2"/></g>'+
+      '<rect x="-72" y="171" width="144" height="9" rx="4" stroke="#9fc1d2" fill="#39596b"/>'+
+      '<text class="name" y="207">'+names[i]+'</text><text class="volume" id="level'+i+'" y="245">0 mL</text>'+
+      '<rect x="-86" y="281" width="172" height="25" rx="7" fill="#102838"/>'+
+      '<text id="cupState'+i+'" class="caption vialStatus" y="299"></text></g>');
+    drains.push(pipe('M'+x+' 277V365H360','Y'+(3+i),'#c2aaff'));
+  }
+  drains.push(pipe('M360 365V427','Y7','#c2aaff'));
+  for(const [i,x] of xs.entries())drains.push(valve(x,333,'Y'+(i+3)));
+  drains.push(valve(360,395,'Y7','Xả tổng'));
+  $('feeds').innerHTML=paths.join('');
+  $('channels').innerHTML=pumps.join('');
+  $('outlets').innerHTML=drains.join('');
+  $('cups').innerHTML=cups.join('');
+}
+draw();
+const viewOutputs=Array.from(document.querySelectorAll('[data-out]'));
+const boxes=Array.from(document.querySelectorAll('#choice input'));
+let plan=[],index=0,elapsed=0,run='ready',reason='',entries=[],lastTick=0;
+const simulatedTime=()=>index===plan.length?plan.at(-1).start+plan.at(-1).ms:plan[index].start+elapsed;
+function log(label,detail,error=false){
+  const row=[fmtTime(simulatedTime()),label,detail];
+  entries.push(row);
+  const item=document.createElement('div');
+  item.className='entry'+(error?' err':'');
+  ['time','b','span'].forEach((tag,i)=>{const el=document.createElement(tag);el.textContent=row[i];item.appendChild(el)});
+  $('log').prepend(item);
+  $('count').textContent='· '+entries.length;
+  $('csv').disabled=false;
+}
+function currentState(){
+  if(index===plan.length)return copy(plan.at(-1).after);
+  const step=plan[index],fraction=elapsed/step.ms;
+  const data=copy(step.before);
+  if(step.outputs.includes('Y2'))data.dirty=7;
+  data.levels=data.levels.map((v,i)=>v+(step.after.levels[i]-v)*fraction);
+  for(const k of ['sample','water'])data[k]+=(step.after[k]-data[k])*fraction;
+  if(fraction>0)data.mixed=step.after.mixed|step.before.mixed;
+  return data;
+}
+function paint(){
+  const step=plan[index],s=currentState(),time=simulatedTime();
+  const stopped=run==='fault',playing=run==='play',done=run==='done',idle=run==='ready';
+  const outputs=step&&!stopped&&!idle?step.outputs:[];
+  const waiting=run==='wait';
+  $('diagram').classList.toggle('still',!playing);
+  for(const el of viewOutputs)el.classList.toggle('on',outputs.includes(el.dataset.out));
+  all.forEach(i=>{
+    const h=Math.max(0,s.levels[i]*8.7),due=s.due[i];
+    const liquid=$('liquid'+i),caption=$('cupState'+i);
+    liquid.setAttribute('y',276-h);liquid.setAttribute('height',h);
+    liquid.setAttribute('fill',has(s.mixed,i)?outColors[i]:s.water>0?'url(#water)':'url(#sample)');
+    const flowing=step?.tag==='flush'||(step?.tag==='tail'&&s.levels[i]>0);
+    $('level'+i).textContent=flowing?(stopped?'—':step.tag==='flush'?'Lượt 2':'Xả thêm'):has(s.mixed,i)&&s.levels[i]?'Đã pha':decimal(s.levels[i])+' mL';
+    $('halo'+i).setAttribute('visibility',!stopped&&step?.vial===i?'visible':'hidden');
+    let desc;
+    if(has(s.checks,i))desc='Đã kiểm tra';
+    else if(outputs.includes('Y'+(i+3)))desc='Đang xả';
+    else if(outputs.includes('Y6'))desc='Nước cất';
+    else if(outputs.includes('Y2'))desc='Lấy mẫu';
+    else if(step?.photo&&step.vial===i&&!stopped)desc='Camera UVC';
+    else if(due)desc=due>time?'Còn '+fmtTime(due-time):'Đến giờ chụp';
+    else if(step?.tag==='soak')desc='Đang ngâm';
+    else if(step?.stage===5||step?.stage===6||mode==='rinse')desc=s.levels[i]?'Chờ xả':'Ly trống';
+    else if(has(s.images,i))desc='Đã duyệt ảnh';
+    else if(has(mask,i))desc=has(s.mixed,i)?'Đang pha':reaction[i]/60000+' phút phản ứng';
+    else desc='Không đo';
+    caption.textContent=stopped?'Đã dừng':desc;
+    caption.classList.toggle('ok',!!(due||has(s.checks,i)));
+  });
+  $('time').textContent=fmtTime(time);
+  $('remaining').textContent=step&&!stopped?(waiting?'Chờ xác nhận':timeText(step.ms-elapsed)):'';
+  $('vSample').textContent=decimal(s.sample)+' / '+(mode==='rinse'?0:15)+' mL';
+  $('vWater').textContent=decimal(s.water)+' / '+(mode==='assay'?0:60)+' mL';
+  $('images').textContent=all.filter(i=>has(s.images,i)).length+' / '+(mode==='rinse'?0:all.filter(i=>has(mask,i)).length);
+  $('dirty').textContent=splitMask(s.dirty);
+  $('checks').textContent=all.filter(i=>has(s.checks,i)).length+' / 3';
+  const pct=Math.round(done?100:100*elapsed/step.ms);
+  $('bar').style.width=pct+'%';$('track').setAttribute('aria-valuenow',pct);
+}
+function render(){
+  const step=plan[index],ready=run==='ready',playing=run==='play',waiting=run==='wait',done=run==='done',stopped=run==='fault';
+  const stage=step?.stage??plan.at(-1).stage;
+  const status={ready:'Sẵn sàng',play:'Đang chạy',wait:'Chờ xác nhận',pause:'Tạm dừng',done:'Hoàn tất',fault:'Đã dừng'};
+  $('state').textContent=status[run];$('state').classList.toggle('bad',stopped);
+  $('stage').textContent=stopped?'Ngắt quy trình':done?'Hoàn tất':stages[stage];
+  $('counter').textContent='Bước '+Math.min(index+1,plan.length)+' / '+plan.length;
+  $('action').textContent=stopped?reason:done?(mode==='assay'?'Đã đo xong, cần rửa ly':'Đã hoàn thành quy trình'):step.title;
+  $('description').textContent=stopped?'Đã ngắt mọi đầu ra mô phỏng. Giữ lại trạng thái các ly và nhật ký để kiểm tra. Không tự chạy lại.':
+    done?(mode==='assay'?'Y7 đã đóng. Cả 3 ly cần rửa, kể cả các ly không đo.':'Đã xác nhận đủ ba ly. Tất cả bơm và van mô phỏng đã tắt.'):
+    step.detail;
+  $('active').textContent=stopped||done?'Tất cả đã tắt':step.outputs.length?(playing?'':'Bước này · ')+step.outputs.join(' + '):
+      step.gate?'Thao tác tay':step.photo?'Camera USB':'Bơm và van tắt';
+  $('guide').textContent=stopped||done?'Xuất CSV để lưu lại phiên này trước khi đặt lại.':
+    ready?'Thời gian bơm đang dùng thông số mô phỏng. Bạn có thể chỉnh trước khi chạy.':
+    waiting?'Xác nhận để tiếp tục. Đồng hồ mô phỏng đang dừng.':
+    $('assist').checked?'Tự chuyển qua các bước thủ công trong mô phỏng.':'Đồng hồ sẽ dừng ở bước cần bạn xác nhận.';
+  $('play').innerHTML=icon(playing?'pause':waiting?'check':done?'reset':'play')+(playing?'Tạm dừng':waiting?step.gate:ready?'Bắt đầu':done?'Thử lại':'Tiếp tục');
+  $('play').disabled=stopped;
+  $('reset').innerHTML=icon('reset')+(ready||done||stopped?'Đặt lại':'Hủy lượt');
+  $('next').disabled=done||stopped||waiting;
+  $('fault').disabled=$('stop').disabled=done||stopped||ready;
+  $('profile').disabled=!ready;
+  $('assist').disabled=stopped||done;
+  $('pickLabel').textContent=mode==='rinse'?'Rửa chung ba ly':'Chỉ tiêu đo';
+  $('mask').textContent=mode==='rinse'?'Rửa 3 ly':all.filter(i=>has(mask,i)).length+' chỉ tiêu';
+  for(const box of boxes){
+    box.disabled=!ready||mode==='rinse';
+    box.checked=mode==='rinse'||!!(mask&Number(box.value));
+  }
+  for(const b of document.querySelectorAll('[data-mode]')){
+    b.disabled=!ready;b.setAttribute('aria-pressed',b.dataset.mode===mode);
+  }
+  $('path').innerHTML=stages.map((title,i)=>{
+    const skip=!plan.some(p=>p.stage===i),complete=i<stage||done;
+    return '<div class="stage '+(skip?'skip':complete?'done':i===stage?'active':'')+'"><b>'+(skip?'–':complete?'✓':i+1)+'</b><span>'+title+'</span></div>';
+  }).join('');
+  paint();
+}
+
+
+function reset(){
+  plan=buildPlan(mode,mask,config);
+  index=0;elapsed=0;reason='';run='ready';
+  entries=[];$('log').replaceChildren();
+  log('Sẵn sàng',({full:'Đo và rửa',assay:'Chỉ đo',rinse:'Chỉ rửa'})[mode]+' · '+splitMask(mode==='rinse'?7:mask)+' · Mô phỏng ngoại tuyến');
+  render();
+}
+function startStep(auto=true){
+  const step=plan[index];
+  if(!step){
+    run='done';log('Hoàn tất',mode==='assay'?'Đã xả mẫu. Cần rửa cả ba ly.':'Đã xác nhận cả ba ly sau rửa.');
+  }else{
+    run=step.gate&&!$('assist').checked?'wait':auto?'play':'pause';
+    lastTick=performance.now();
+    log(step.outputs.join(' + ')||stages[step.stage],step.title+(step.outputs.length||step.ms>=10000?' · '+timeText(step.ms):''));
+  }
+  render();
+}
+function advance(auto=true){
+  const step=plan[index];
+  if(!step||run==='fault')return;
+  if(step.gate)log('Xác nhận',step.gate+' · '+step.title);
+  index++;elapsed=0;
+  startStep(auto);
+}
+function interrupt(why){
+  if(['ready','done','fault'].includes(run))return;
+  reason=why;run='fault';log('Dừng',why+' · '+plan[index].title,true);render();
+}
+$('play').onclick=()=>{
+  if(run==='ready')startStep();
+  else if(run==='wait')advance();
+  else if(run==='done')reset();
+  else if(run==='play'){run='pause';render()}
+  else if(run==='pause'){run='play';lastTick=performance.now();render()}
+};
+$('next').onclick=()=>{
+  if(run==='ready')startStep(false);
+  else if(run==='pause'||run==='play')advance(false);
+};
+$('assist').onchange=()=>{
+  if(run==='wait'&&$('assist').checked){run='play';lastTick=performance.now()}
+  if(run==='play'&&plan[index].gate&&!$('assist').checked)run='wait';
+  render();
+};
+$('stop').onclick=()=>interrupt('Dừng theo yêu cầu');
+$('fault').onclick=()=>interrupt('Mất liên kết ESP-NOW');
+$('reset').onclick=()=>{
+  if(!['done','fault','ready'].includes(run))interrupt('Dừng để đặt lại');
+  else reset();
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!document.querySelector('dialog[open]'))interrupt('Dừng theo yêu cầu');
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&run==='play'){run='pause';render()}
+});
+function tick(){
+  if(run!=='play')return;
+  const step=plan[index],t=performance.now(),dt=Math.max(0,t-lastTick);
+  lastTick=t;
+  const speed=Number($('speed').value);
+  const length=speed===1?step.ms:Math.max(step.gate?650:850,step.ms/speed);
+  elapsed=Math.min(step.ms,elapsed+dt*step.ms/length);
+  if(elapsed>=step.ms)advance();else paint();
+}
+setInterval(tick,50);
+$('modes').onclick=e=>{
+  const btn=e.target.closest('[data-mode]');
+  if(!btn||run!=='ready')return;
+  mode=btn.dataset.mode;
+  reset();
+};
+boxes.forEach(box=>box.onchange=()=>{
+  const selected=boxes.reduce((m,b)=>b.checked?m|Number(b.value):m,0);
+  if(!selected){box.checked=true;$('guide').textContent='Cần chọn ít nhất một chỉ tiêu.';return}
+  mask=selected;reset();
+});
+function formValues(c){
+  const fields=(group,items)=>$(group).innerHTML=items.map(([key,name])=>
+    '<label>'+name+'<input name="'+key+'" type="number" required min="1" max="10000" step="1" value="'+c[key]+'"></label>').join('');
+  fields('assayInputs',[['sample','Y2 · 5 mL/ly'],['total','Y7 · Xả tổng'],...all.map(i=>['d'+i,'Y'+(i+3)+' · '+names[i]])]);
+  fields('rinseInputs',[['water','Y6 · 10 mL/ly'],['waste','Y7 · Xả tổng'],...all.map(i=>['t'+i,'Y'+(i+3)+' · Xả thêm'])]);
+  fields('doseInputs',channels.flatMap((row,i)=>row.map(n=>['ch'+n,'CH'+n+' · '+names[i]])));
+  $('formError').textContent='';
+}
+$('profile').onclick=()=>{formValues(config);$('settings').showModal()};
+$('defaults').onclick=()=>formValues(defaults);
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  if(run!=='ready')return;
+  const c=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,Number(v)]));
+  if(Object.keys(defaults).some(k=>!Number.isInteger(c[k])||c[k]<1||c[k]>10000)){
+    $('formError').textContent='Cần nhập số nguyên từ 1 đến 10.000 ms.';return;
+  }
+  const invalid=all.find(i=>c.water+c['t'+i]>10000);
+  if(invalid!==undefined){
+    $('formError').textContent='Y6 cộng thời gian xả thêm Y'+(invalid+3)+' vượt 10.000 ms.';return;
+  }
+  config=c;
+  $('settings').close();reset();log('Cấu hình','Đã cập nhật thời gian mô phỏng.');
+};
+$('station').onclick=()=>{
+  if(run==='play'){run='pause';render()}
+  $('urlError').textContent='';$('real').showModal();
+};
+$('openReal').onclick=()=>{
+  try{
+    const u=new URL($('origin').value);
+    if(u.username||u.password||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw Error();
+    window.open(u.origin+'/water-bench','_blank','noopener,noreferrer');
+    $('real').close();
+  }catch{$('urlError').textContent='Nhập địa chỉ HTTPS của web CrabSense hoặc địa chỉ localhost.'}
+};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('csv').onclick=()=>{
+  const lines=[['Thời gian mô phỏng','Nhóm','Sự kiện'],...entries];
+  const csv='\ufeff'+lines.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(';')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='WaterBench-mo-phong-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.csv';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+reset();
+</script>
+</body>
+</html>

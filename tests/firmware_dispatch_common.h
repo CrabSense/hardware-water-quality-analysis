@@ -50,10 +50,10 @@ struct TestLine {
 } cli;
 struct TestConsole {
     struct Record{std::string text;bool local;};
-    struct Observation {uint32_t at;uint8_t channel;bool linked;uint8_t vial;};
+    struct Observation {uint32_t at;uint8_t channel;bool linked;uint8_t vial,relayMask;};
     Observation twin{};
-    void observeTwin(uint32_t at,uint8_t channel,bool linked,uint8_t vial){
-        twin={at,channel,linked,vial};
+    void observeTwin(uint32_t at,uint8_t channel,bool linked,uint8_t vial,uint8_t mask=0){
+        twin={at,channel,linked,vial,mask};
     }
     bool serviceReply=false;
     uint32_t generation=1;
@@ -80,6 +80,9 @@ struct TestOutputs {
     void tick(uint32_t now){gate.tick(now);}
     bool arm(uint32_t now){++arms;gate.arm(now);return true;}
     bool pulse(uint8_t ch,uint16_t ms,uint8_t limit,uint32_t now){++pulses;return gate.pulse(ch,ms,limit,now);}
+    bool rinse(uint32_t fill,uint32_t y3,uint32_t y4,uint32_t y5,uint32_t now){
+        ++pulses;return gate.rinse(fill,y3,y4,y5,now);
+    }
     bool prime(uint8_t ch,uint16_t ms,uint32_t now){++pulses;return gate.prime(ch,ms,now);}
 } outputs;
 void benchWatchdogTick(TestOutputs*){}

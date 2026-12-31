@@ -17,7 +17,7 @@ class CameraSession {
     bool host=false,acceptFrames=false,connected=false,ready=false;
     size_t size=0,pos=0; unsigned width=0,height=0;
     uint32_t sequence=0,checksum=0;
-    bool headerSent=false,cancelled=false;
+    bool headerSent=false,cancelled=false,localUart=false;
     CameraWarmup warmup;
     static void stateCallback(usb_stream_state_t event,void* user){
         auto* self=static_cast<CameraSession*>(user);
@@ -48,7 +48,8 @@ class CameraSession {
         a=b=frameBuf=image=nullptr;
     }
     void error(const char* reason,bool safe){
-        benchConsole.printf("CAM ERROR %lu %s\n",(unsigned long)gate.id,reason);
+        if(localUart)Serial.printf("CAM ERROR %lu %s\n",(unsigned long)gate.id,reason);
+        else benchConsole.printf("CAM ERROR %lu %s\n",(unsigned long)gate.id,reason);
         if(safe)freeBuffers();
         gate.finish(safe);
     }
@@ -84,7 +85,7 @@ class CameraSession {
         if(usb_streaming_start()!=ESP_OK){error("start_failed_reboot_required",false);return;}
         host=true;gate.receiving(millis());
     }
-    void exportStep(){
+    template<class Sink> void exportStep(Sink& sink){
         char line[112];int n=0;
         if(!headerSent){
             n=snprintf(line,sizeof(line),"CAM BEGIN %lu %lu %u %u %u %08lx\n",
@@ -98,16 +99,19 @@ class CameraSession {
             n=snprintf(line,sizeof(line),"CAM DATA %lu %u %s\n",(unsigned long)gate.id,unsigned(pos),payload);
         }else n=snprintf(line,sizeof(line),"CAM END %lu\n",(unsigned long)gate.id);
         if(n<=0||size_t(n)>=sizeof(line)){error("format",true);return;}
-        if(benchConsole.availableForWrite()<n)return;
-        if(benchConsole.write(reinterpret_cast<const uint8_t*>(line),size_t(n))!=size_t(n)){error("uart",true);return;}
+        if(sink.availableForWrite()<n)return;
+        if(sink.write(reinterpret_cast<const uint8_t*>(line),size_t(n))!=size_t(n)){error("uart",true);return;}
         if(!headerSent)headerSent=true;
         else if(pos<size)pos+=(size-pos>32?32:size-pos);
         else {freeBuffers();gate.finish(true);}
     }
 public:
     CameraGate gate;
-    bool request(uint32_t id,bool armed){
+    bool request(uint32_t id,bool armed,bool uart=false){
         if(!gate.request(id,armed,millis()))return false;
+        // The export spans many loop iterations. Bind it to the accepted request,
+        // never to the console's short-lived serviceReply flag or Wi-Fi status.
+        localUart=uart;
         cancelled=false;headerSent=false;pos=0;return true;
     }
     void cancel(){if(gate.busy())cancelled=true;}
@@ -127,7 +131,8 @@ public:
         }
         if(gate.phase==CameraPhase::Exporting){
             if(gate.timedOut(millis())){error("uart_timeout",true);return;}
-            exportStep();
+            if(localUart)exportStep(Serial);
+            else exportStep(benchConsole);
         }
     }
 };
